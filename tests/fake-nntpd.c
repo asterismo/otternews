@@ -1,9 +1,14 @@
 /* fake-nntpd.c - servidor NNTP de juguete para probar OtterNews sin red
  *
- *   make test-server
+ *   make test-server            (sin cifrar)
+ *   make test-server-tls        (además STARTTLS y TLS directo, con un
+ *                                certificado autofirmado hecho con openssl)
  *   tests/fake-nntpd [-p PUERTO] [-a usuario:contraseña]
+ *                    [-t cert.pem [-s PUERTO_TLS]]
  *
- * Escucha en 127.0.0.1 (por defecto en el puerto 11119, sin cifrar), con
+ * Escucha en 127.0.0.1 (por defecto en el puerto 11119, sin cifrar). Con
+ * -t (un PEM con certificado y clave) ofrece STARTTLS en ese puerto y TLS
+ * directo en otro (11563 por defecto). Trae
  * unos grupos de ejemplo y temas en castellano: respuestas anidadas,
  * citas, firmas, quoted-printable, base64, format=flowed y un adjunto.
  * Lo que se publica queda en memoria mientras corre.
@@ -30,8 +35,10 @@ typedef struct {
     gint64      next;
 } Grp;
 
-static GPtrArray *groups;
-static GMutex     lock;
+static GPtrArray       *groups;
+static GMutex           lock;
+static GTlsCertificate *tls_cert;
+static GObject         *tls_marker;   /* marca el puerto de TLS directo */
 static char      *auth_user, *auth_pass;
 static int        msg_counter = 1;
 
@@ -210,6 +217,7 @@ make_samples(void)
 typedef struct {
     GDataInputStream *in;
     GOutputStream    *out;
+    GIOStream        *tls;
     Grp              *cur;
     gboolean          authed;
     char             *user;
@@ -324,14 +332,46 @@ out:
     g_string_free(raw, TRUE);
 }
 
+static void
+set_streams(Sess *s, GIOStream *io)
+{
+    if (s->in)
+        g_object_unref(s->in);
+    s->in = g_data_input_stream_new(g_io_stream_get_input_stream(io));
+    g_filter_input_stream_set_close_base_stream(G_FILTER_INPUT_STREAM(s->in), FALSE);
+    g_data_input_stream_set_newline_type(s->in, G_DATA_STREAM_NEWLINE_TYPE_LF);
+    s->out = g_io_stream_get_output_stream(io);
+}
+
+static gboolean
+start_tls(Sess *s, GSocketConnection *conn)
+{
+    GError    *err = NULL;
+    GIOStream *tls = g_tls_server_connection_new(G_IO_STREAM(conn), tls_cert, &err);
+    if (!tls || !g_tls_connection_handshake(G_TLS_CONNECTION(tls), NULL, &err)) {
+        g_print("! TLS: %s\n", err ? err->message : "?");
+        g_clear_error(&err);
+        if (tls)
+            g_object_unref(tls);
+        return FALSE;
+    }
+    s->tls = tls;
+    set_streams(s, tls);
+    g_print("* sesión cifrada con TLS\n");
+    return TRUE;
+}
+
 static gboolean
 on_incoming(GThreadedSocketService *svc, GSocketConnection *conn, GObject *src, gpointer d)
 {
     Sess s = { 0 };
 
-    s.in = g_data_input_stream_new(g_io_stream_get_input_stream(G_IO_STREAM(conn)));
-    g_data_input_stream_set_newline_type(s.in, G_DATA_STREAM_NEWLINE_TYPE_LF);
-    s.out = g_io_stream_get_output_stream(G_IO_STREAM(conn));
+    if (src && src == tls_marker) {      /* TLS directo: primero el handshake */
+        if (!start_tls(&s, conn))
+            return TRUE;
+    } else {
+        set_streams(&s, G_IO_STREAM(conn));
+    }
     say(&s, "200 nutria.test NNTP de juguete listo (se puede publicar)");
 
     for (;;) {
@@ -357,9 +397,21 @@ on_incoming(GThreadedSocketService *svc, GSocketConnection *conn, GObject *src, 
             say(&s, "POST");
             say(&s, "OVER");
             say(&s, "LIST ACTIVE NEWSGROUPS");
+            if (tls_cert && !s.tls)
+                say(&s, "STARTTLS");
             if (auth_user && !s.authed)
                 say(&s, "AUTHINFO USER");
             say(&s, ".");
+        } else if (!strcmp(cmd, "STARTTLS")) {
+            if (!tls_cert || s.tls) {
+                say(&s, "502 Command unavailable");
+            } else {
+                say(&s, "382 Continue with TLS negotiation");
+                if (!start_tls(&s, conn)) {
+                    g_strfreev(w); g_free(cmd); g_free(l);
+                    break;
+                }
+            }
         } else if (!strcmp(cmd, "MODE")) {
             say(&s, "200 Posting allowed");
         } else if (!strcmp(cmd, "AUTHINFO") && w[1] && !g_ascii_strcasecmp(w[1], "USER")) {
@@ -469,7 +521,26 @@ on_incoming(GThreadedSocketService *svc, GSocketConnection *conn, GObject *src, 
     }
     g_free(s.user);
     g_object_unref(s.in);
+    if (s.tls) {
+        g_io_stream_close(s.tls, NULL, NULL);
+        g_object_unref(s.tls);
+    }
     return TRUE;
+}
+
+static void
+listen_on(GSocketService *svc, int port, GObject *marker)
+{
+    GInetAddress   *lo = g_inet_address_new_loopback(G_SOCKET_FAMILY_IPV4);
+    GSocketAddress *sa = g_inet_socket_address_new(lo, port);
+    GError         *err = NULL;
+    if (!g_socket_listener_add_address(G_SOCKET_LISTENER(svc), sa, G_SOCKET_TYPE_STREAM,
+                                       G_SOCKET_PROTOCOL_TCP, marker, NULL, &err)) {
+        fprintf(stderr, "No se pudo escuchar en el puerto %d: %s\n", port, err->message);
+        exit(1);
+    }
+    g_object_unref(sa);
+    g_object_unref(lo);
 }
 
 int
@@ -478,7 +549,8 @@ main(int argc, char **argv)
     GSocketService *svc;
     GMainLoop      *loop;
     GError         *err = NULL;
-    int             port = 11119, i;
+    int             port = 11119, tls_port = 11563, i;
+    const char     *cert = NULL;
 
     for (i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-p") && i + 1 < argc) {
@@ -491,27 +563,37 @@ main(int argc, char **argv)
             }
             auth_user = g_strndup(argv[i], c - argv[i]);
             auth_pass = g_strdup(c + 1);
+        } else if (!strcmp(argv[i], "-t") && i + 1 < argc) {
+            cert = argv[++i];
+        } else if (!strcmp(argv[i], "-s") && i + 1 < argc) {
+            tls_port = atoi(argv[++i]);
         } else {
-            fprintf(stderr, "Uso: %s [-p PUERTO] [-a usuario:contraseña]\n", argv[0]);
+            fprintf(stderr, "Uso: %s [-p PUERTO] [-a usuario:contraseña] "
+                            "[-t cert.pem [-s PUERTO_TLS]]\n", argv[0]);
+            return 1;
+        }
+    }
+    if (cert) {
+        tls_cert = g_tls_certificate_new_from_file(cert, &err);
+        if (!tls_cert) {
+            fprintf(stderr, "No se pudo leer %s: %s\n", cert, err->message);
             return 1;
         }
     }
     make_samples();
-    svc = g_threaded_socket_service_new(4);
-    {
-        GInetAddress   *lo = g_inet_address_new_loopback(G_SOCKET_FAMILY_IPV4);
-        GSocketAddress *sa = g_inet_socket_address_new(lo, port);
-        if (!g_socket_listener_add_address(G_SOCKET_LISTENER(svc), sa, G_SOCKET_TYPE_STREAM,
-                                           G_SOCKET_PROTOCOL_TCP, NULL, NULL, &err)) {
-            fprintf(stderr, "No se pudo escuchar en el puerto %d: %s\n", port, err->message);
-            return 1;
-        }
-        g_object_unref(sa);
-        g_object_unref(lo);
+    svc = g_threaded_socket_service_new(8);
+    listen_on(svc, port, NULL);
+    if (tls_cert) {
+        tls_marker = g_object_new(G_TYPE_OBJECT, NULL);
+        listen_on(svc, tls_port, tls_marker);
     }
     g_signal_connect(svc, "run", G_CALLBACK(on_incoming), NULL);
-    g_print("Servidor NNTP de prueba en 127.0.0.1:%d (sin cifrar)%s\n", port,
-            auth_user ? ", con contraseña" : "");
+    if (tls_cert)
+        g_print("Servidor NNTP de prueba en 127.0.0.1:%d (STARTTLS) y :%d (TLS)%s\n",
+                port, tls_port, auth_user ? ", con contraseña" : "");
+    else
+        g_print("Servidor NNTP de prueba en 127.0.0.1:%d (sin cifrar)%s\n", port,
+                auth_user ? ", con contraseña" : "");
     loop = g_main_loop_new(NULL, FALSE);
     g_main_loop_run(loop);
     return 0;

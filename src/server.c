@@ -74,7 +74,43 @@ server_default_port(ServerSecurity sec)
 const char *
 server_security_name(ServerSecurity sec)
 {
-    return sec == SEC_TLS ? "TLS" : sec == SEC_STARTTLS ? "STARTTLS" : "sin cifrar";
+    return sec == SEC_TLS ? "SSL/TLS" : sec == SEC_STARTTLS ? "STARTTLS" : "sin cifrar";
+}
+
+/* Datos de las wikis de cada servidor (diciembre de 2026). Todos con TLS
+ * directo en el 563: el certificado se verifica con las autoridades del
+ * sistema y se manda el nombre del servidor (SNI, RFC 8143). */
+static const ServerPreset presets[] = {
+    { "tilde.club — se puede leer sin cuenta", "tilde.club", "news.tilde.club",
+      SEC_TLS, 563, TRUE,
+      "Se puede leer sin cuenta. Para publicar desde afuera de tilde.club hace falta tu "
+      "usuario y contraseña de tilde.club." },
+    { "tilde.green — con cuenta de tilde.green", "tilde.green", "news.tilde.green",
+      SEC_TLS, 563, FALSE,
+      "Hace falta tu usuario de tilde.green (sin el dominio) y tu contraseña: sin iniciar "
+      "sesión solo se ven unos pocos grupos y no se puede publicar." },
+    { "Eternal September — Usenet general, registro gratis", "Eternal September",
+      "news.eternal-september.org", SEC_TLS, 563, FALSE,
+      "Usenet general (comp.*, sci.*, …), solo texto. Hace falta registrarse gratis en "
+      "eternal-september.org y usar ese usuario y contraseña." },
+};
+
+const ServerPreset *
+server_presets(guint *n)
+{
+    *n = G_N_ELEMENTS(presets);
+    return presets;
+}
+
+void
+server_apply_preset(Server *s, const ServerPreset *p)
+{
+    g_free(s->name);
+    g_free(s->host);
+    s->name = g_strdup(p->name);
+    s->host = g_strdup(p->host);
+    s->security = p->security;
+    s->port = p->port;
 }
 
 GPtrArray *
@@ -120,6 +156,20 @@ void
 servers_remove(Server *s)
 {
     g_ptr_array_remove(servers_get(), s);   /* lo libera */
+}
+
+char *
+otter_pretty_fingerprint(const char *hex)
+{
+    GString *s = g_string_new(NULL);
+    int      i;
+    for (i = 0; hex && hex[i] && hex[i + 1]; i += 2) {
+        if (i)
+            g_string_append_c(s, i % 32 ? ':' : '\n');
+        g_string_append_c(s, g_ascii_toupper(hex[i]));
+        g_string_append_c(s, g_ascii_toupper(hex[i + 1]));
+    }
+    return g_string_free(s, FALSE);
 }
 
 char *
@@ -181,6 +231,44 @@ sec_to(ServerSecurity s)
     return s == SEC_STARTTLS ? "starttls" : s == SEC_NONE ? "ninguna" : "tls";
 }
 
+Server *
+server_from_keyfile(GKeyFile *kf, const char *g)
+{
+    Server *s = g_new0(Server, 1);
+    char   *t;
+    s->name = kf_str(kf, g, "nombre");
+    s->host = kf_str(kf, g, "servidor");
+    t = kf_str(kf, g, "seguridad");
+    s->security = sec_from(t);
+    g_free(t);
+    s->port = kf_int(kf, g, "puerto", server_default_port(s->security));
+    s->user = kf_str(kf, g, "usuario");
+    s->remember_password = kf_bool(kf, g, "recordar_contrasena", TRUE);
+    s->tls_fpr = g_key_file_get_string(kf, g, "certificado_aceptado", NULL);
+    s->fullname = kf_str(kf, g, "nombre_remitente");
+    s->email = kf_str(kf, g, "correo");
+    s->organization = kf_str(kf, g, "organizacion");
+    s->signature = kf_str(kf, g, "firma");
+    return s;
+}
+
+void
+server_to_keyfile(const Server *s, GKeyFile *kf, const char *g)
+{
+    g_key_file_set_string(kf, g, "nombre", s->name ? s->name : "");
+    g_key_file_set_string(kf, g, "servidor", s->host ? s->host : "");
+    g_key_file_set_integer(kf, g, "puerto", s->port);
+    g_key_file_set_string(kf, g, "seguridad", sec_to(s->security));
+    g_key_file_set_string(kf, g, "usuario", s->user ? s->user : "");
+    g_key_file_set_boolean(kf, g, "recordar_contrasena", s->remember_password);
+    if (s->tls_fpr && *s->tls_fpr)
+        g_key_file_set_string(kf, g, "certificado_aceptado", s->tls_fpr);
+    g_key_file_set_string(kf, g, "nombre_remitente", s->fullname ? s->fullname : "");
+    g_key_file_set_string(kf, g, "correo", s->email ? s->email : "");
+    g_key_file_set_string(kf, g, "organizacion", s->organization ? s->organization : "");
+    g_key_file_set_string(kf, g, "firma", s->signature ? s->signature : "");
+}
+
 void
 servers_load(void)
 {
@@ -196,28 +284,13 @@ servers_load(void)
     g_key_file_load_from_file(pw, ppath, G_KEY_FILE_NONE, NULL);
     groups = g_key_file_get_groups(kf, NULL);
     for (i = 0; groups[i]; i++) {
-        const char *g = groups[i];
-        Server     *s;
-        char       *t;
-        if (!g_str_has_prefix(g, "servidor-"))
+        Server *s;
+        if (!g_str_has_prefix(groups[i], "servidor-"))
             continue;
-        s = g_new0(Server, 1);
-        s->id = g_strdup(g);
-        s->name = kf_str(kf, g, "nombre");
-        s->host = kf_str(kf, g, "servidor");
-        t = kf_str(kf, g, "seguridad");
-        s->security = sec_from(t);
-        g_free(t);
-        s->port = kf_int(kf, g, "puerto", server_default_port(s->security));
-        s->user = kf_str(kf, g, "usuario");
-        s->remember_password = kf_bool(kf, g, "recordar_contrasena", TRUE);
-        s->tls_fpr = g_key_file_get_string(kf, g, "certificado_aceptado", NULL);
-        s->fullname = kf_str(kf, g, "nombre_remitente");
-        s->email = kf_str(kf, g, "correo");
-        s->organization = kf_str(kf, g, "organizacion");
-        s->signature = kf_str(kf, g, "firma");
+        s = server_from_keyfile(kf, groups[i]);
+        s->id = g_strdup(groups[i]);
         if (s->remember_password)
-            s->password = g_key_file_get_string(pw, g, "contrasena", NULL);
+            s->password = g_key_file_get_string(pw, groups[i], "contrasena", NULL);
         g_ptr_array_add(arr, s);
     }
     g_strfreev(groups);
@@ -229,8 +302,8 @@ out:
 }
 
 /* Escritura atómica con los permisos dados (g_file_set_contents usa 0666&~umask) */
-static gboolean
-write_private(const char *path, const char *data, GError **err)
+gboolean
+otter_write_private(const char *path, const char *data, GError **err)
 {
     char    *tmp = g_strconcat(path, ".nuevo", NULL);
     gsize    len = strlen(data);
@@ -285,28 +358,17 @@ servers_save(GError **err)
     for (i = 0; i < arr->len; i++) {
         Server     *s = arr->pdata[i];
         const char *g = s->id;
-        g_key_file_set_string(kf, g, "nombre", s->name ? s->name : "");
-        g_key_file_set_string(kf, g, "servidor", s->host ? s->host : "");
-        g_key_file_set_integer(kf, g, "puerto", s->port);
-        g_key_file_set_string(kf, g, "seguridad", sec_to(s->security));
-        g_key_file_set_string(kf, g, "usuario", s->user ? s->user : "");
-        g_key_file_set_boolean(kf, g, "recordar_contrasena", s->remember_password);
-        if (s->tls_fpr && *s->tls_fpr)
-            g_key_file_set_string(kf, g, "certificado_aceptado", s->tls_fpr);
-        g_key_file_set_string(kf, g, "nombre_remitente", s->fullname ? s->fullname : "");
-        g_key_file_set_string(kf, g, "correo", s->email ? s->email : "");
-        g_key_file_set_string(kf, g, "organizacion", s->organization ? s->organization : "");
-        g_key_file_set_string(kf, g, "firma", s->signature ? s->signature : "");
+        server_to_keyfile(s, kf, g);
         if (s->remember_password && s->password && *s->password)
             g_key_file_set_string(pw, g, "contrasena", s->password);
     }
 
     data = g_key_file_to_data(kf, NULL, NULL);
-    ok = write_private(path, data, err);
+    ok = otter_write_private(path, data, err);
     g_free(data);
     if (ok) {
         data = g_key_file_to_data(pw, NULL, NULL);
-        ok = write_private(ppath, data, err);
+        ok = otter_write_private(ppath, data, err);
         memset(data, 0, strlen(data));
         g_free(data);
     }

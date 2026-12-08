@@ -35,7 +35,7 @@ endif
 endif
 
 SRC = src/main.c src/mainwin.c src/threadview.c src/compose.c src/serverdlg.c \
-      src/groupsdlg.c src/icons.c src/prefs.c src/server.c src/newsrc.c \
+      src/groupsdlg.c src/icons.c src/prefs.c src/server.c src/newsrc.c src/backup.c \
       src/store.c src/sync.c src/nntp.c src/mime.c src/threader.c
 OBJ = $(SRC:.c=.o)
 HDR = $(wildcard src/*.h)
@@ -52,12 +52,12 @@ src/%.o: src/%.c $(HDR)
 
 # ---- pruebas ----
 
-CORE = src/mime.c src/threader.c src/newsrc.c
+CORE = src/mime.c src/threader.c src/newsrc.c src/server.c src/prefs.c src/backup.c
 
 tests/test-core: tests/test-core.c $(CORE) $(HDR)
 	$(CC) $(ALL_CFLAGS) -o $@ tests/test-core.c $(CORE) $(ALL_LIBS)
 
-# Pruebas del núcleo: MIME, fechas, hilos y .newsrc
+# Pruebas del núcleo: MIME, fechas, hilos, .newsrc y respaldo
 check: tests/test-core
 	tests/test-core
 
@@ -67,6 +67,17 @@ tests/fake-nntpd: tests/fake-nntpd.c src/mime.c $(HDR)
 # Servidor NNTP de juguete en 127.0.0.1:11119 (sin cifrar), con grupos de ejemplo
 test-server: tests/fake-nntpd
 	tests/fake-nntpd
+
+# Igual, con STARTTLS en 11119 y TLS directo en 11563. El certificado es
+# autofirmado (lo hace openssl la primera vez): OtterNews pide aceptarlo.
+tests/fake-cert.pem:
+	openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=127.0.0.1 \
+		-keyout tests/fake-key.tmp -out tests/fake-crt.tmp 2>/dev/null
+	cat tests/fake-key.tmp tests/fake-crt.tmp > $@
+	rm -f tests/fake-key.tmp tests/fake-crt.tmp
+
+test-server-tls: tests/fake-nntpd tests/fake-cert.pem
+	tests/fake-nntpd -t tests/fake-cert.pem
 
 # ---- ícono ----
 
@@ -103,13 +114,13 @@ uninstall:
 	done
 
 clean:
-	rm -f $(OBJ) $(BIN) tests/test-core tests/fake-nntpd tools/make-icons
+	rm -f $(OBJ) $(BIN) tests/test-core tests/fake-nntpd tests/fake-cert.pem tools/make-icons
 
-VERSION = 0.1.0
+VERSION = 0.2.0
 dist: clean
 	mkdir -p /tmp/otternews-$(VERSION)
 	cp -r Makefile README.md COPYING src data slackbuild tests tools /tmp/otternews-$(VERSION)/
 	tar -C /tmp -czf otternews-$(VERSION).tar.gz otternews-$(VERSION)
 	rm -rf /tmp/otternews-$(VERSION)
 
-.PHONY: all check test-server icons install uninstall clean dist
+.PHONY: all check test-server test-server-tls icons install uninstall clean dist

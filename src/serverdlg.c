@@ -8,7 +8,7 @@
 #include "sync.h"
 
 typedef struct {
-    GtkWidget  *dialog;
+    GtkWidget  *dialog, *preset, *preset_note;
     GtkWidget  *name, *host, *security, *port, *user, *pass, *remember, *warn;
     GtkWidget  *fullname, *email, *org, *signature;
     GtkWidget  *test, *result;
@@ -90,6 +90,46 @@ on_security_changed(GtkComboBox *c, Editor *e)
 }
 
 static void
+on_preset_changed(GtkComboBox *c, Editor *e)
+{
+    int                 i = gtk_combo_box_get_active(c);
+    guint               n;
+    const ServerPreset *p = server_presets(&n);
+    char               *m;
+
+    if (i <= 0 || (guint) i > n) {
+        gtk_label_set_text(GTK_LABEL(e->preset_note), "");
+        return;
+    }
+    p += i - 1;
+    gtk_entry_set_text(GTK_ENTRY(e->name), p->name);
+    gtk_entry_set_text(GTK_ENTRY(e->host), p->host);
+    e->last_sec = p->security;
+    gtk_combo_box_set_active(GTK_COMBO_BOX(e->security), p->security);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(e->port), p->port);
+    m = g_markup_printf_escaped("<span size=\"small\">%s</span>", p->note);
+    gtk_label_set_markup(GTK_LABEL(e->preset_note), m);
+    g_free(m);
+    if (!p->anonymous)
+        gtk_widget_grab_focus(e->user);
+}
+
+/* Si se escribe otro servidor a mano, la lista vuelve a «Otro» */
+static void
+on_host_changed(GtkEditable *ed, Editor *e)
+{
+    int                 i;
+    guint               n;
+    const ServerPreset *p = server_presets(&n);
+    if (!e->preset)
+        return;
+    i = gtk_combo_box_get_active(GTK_COMBO_BOX(e->preset));
+    if (i > 0 && (guint) i <= n &&
+        g_ascii_strcasecmp(gtk_entry_get_text(GTK_ENTRY(e->host)), p[i - 1].host) != 0)
+        gtk_combo_box_set_active(GTK_COMBO_BOX(e->preset), 0);
+}
+
+static void
 on_user_changed(GtkEditable *ed, Editor *e)
 {
     update_warning(e);
@@ -168,9 +208,11 @@ on_test_done(const SyncTestResult *r, gpointer data)
                                               GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE,
                                               "El certificado del servidor no es confiable");
         int        resp;
+        char      *fpr = otter_pretty_fingerprint(r->cert_fpr);
         gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
-            "%s\nHuella SHA-256: %s\n\n¿Confiar en este certificado puntual?",
-            r->cert_info ? r->cert_info : "", r->cert_fpr);
+            "%s\nHuella SHA-256:\n%s\n\n¿Confiar en este certificado puntual?",
+            r->cert_info ? r->cert_info : "", fpr);
+        g_free(fpr);
         gtk_dialog_add_buttons(GTK_DIALOG(d), GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
                                "_Aceptar este certificado", GTK_RESPONSE_ACCEPT, NULL);
         resp = gtk_dialog_run(GTK_DIALOG(d));
@@ -219,7 +261,7 @@ static gboolean
 edit_dialog(GtkWindow *parent, Server *s, const char *title)
 {
     Editor        *e = g_new0(Editor, 1);
-    GtkWidget     *nb, *t, *sw, *hb, *l;
+    GtkWidget     *nb, *t, *sw, *hb, *l, *page;
     GtkTextBuffer *b;
     gboolean       ok = FALSE;
     int            r;
@@ -239,6 +281,33 @@ edit_dialog(GtkWindow *parent, Server *s, const char *title)
 
     /* ---- Servidor ---- */
     t = new_table(9);
+    if (!s->host || !*s->host) {
+        /* alta: se puede elegir un servidor conocido */
+        GtkWidget *vb = gtk_vbox_new(FALSE, 4), *hb2 = gtk_hbox_new(FALSE, 8);
+        guint      np, k;
+        const ServerPreset *pr = server_presets(&np);
+        GtkWidget *pl = gtk_label_new_with_mnemonic("Servidor _conocido:");
+        e->preset = gtk_combo_box_new_text();
+        gtk_combo_box_append_text(GTK_COMBO_BOX(e->preset), "Otro (escribir los datos)");
+        for (k = 0; k < np; k++)
+            gtk_combo_box_append_text(GTK_COMBO_BOX(e->preset), pr[k].label);
+        gtk_combo_box_set_active(GTK_COMBO_BOX(e->preset), 0);
+        gtk_label_set_mnemonic_widget(GTK_LABEL(pl), e->preset);
+        gtk_box_pack_start(GTK_BOX(hb2), pl, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(hb2), e->preset, TRUE, TRUE, 0);
+        gtk_box_pack_start(GTK_BOX(vb), hb2, FALSE, FALSE, 0);
+        e->preset_note = gtk_label_new(NULL);
+        gtk_label_set_line_wrap(GTK_LABEL(e->preset_note), TRUE);
+        gtk_misc_set_alignment(GTK_MISC(e->preset_note), 0, 0.5);
+        gtk_box_pack_start(GTK_BOX(vb), e->preset_note, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(vb), gtk_hseparator_new(), FALSE, FALSE, 4);
+        gtk_box_pack_start(GTK_BOX(vb), t, TRUE, TRUE, 0);
+        gtk_container_set_border_width(GTK_CONTAINER(vb), 10);
+        gtk_container_set_border_width(GTK_CONTAINER(t), 0);
+        page = vb;
+    } else {
+        page = t;
+    }
     e->name = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(e->name), s->name ? s->name : "");
     row(t, 0, "_Nombre:", e->name, "Cómo aparece en la lista (opcional).");
@@ -247,7 +316,7 @@ edit_dialog(GtkWindow *parent, Server *s, const char *title)
     gtk_entry_set_activates_default(GTK_ENTRY(e->host), TRUE);
     row(t, 1, "_Servidor:", e->host, "Por ejemplo news.tilde.club o news.eternal-september.org");
     e->security = gtk_combo_box_new_text();
-    gtk_combo_box_append_text(GTK_COMBO_BOX(e->security), "TLS (recomendado, puerto 563)");
+    gtk_combo_box_append_text(GTK_COMBO_BOX(e->security), "SSL/TLS (recomendado, puerto 563)");
     gtk_combo_box_append_text(GTK_COMBO_BOX(e->security), "STARTTLS (puerto 119)");
     gtk_combo_box_append_text(GTK_COMBO_BOX(e->security), "Sin cifrar (puerto 119)");
     gtk_combo_box_set_active(GTK_COMBO_BOX(e->security), s->security);
@@ -290,8 +359,12 @@ edit_dialog(GtkWindow *parent, Server *s, const char *title)
     gtk_widget_set_size_request(e->result, 300, -1);
     gtk_box_pack_start(GTK_BOX(hb), e->result, TRUE, TRUE, 0);
     gtk_table_attach(GTK_TABLE(t), hb, 0, 2, 8, 9, GTK_FILL, 0, 0, 4);
-    gtk_notebook_append_page(GTK_NOTEBOOK(nb), t, gtk_label_new("Servidor"));
+    gtk_notebook_append_page(GTK_NOTEBOOK(nb), page, gtk_label_new("Servidor"));
     g_signal_connect(e->security, "changed", G_CALLBACK(on_security_changed), e);
+    if (e->preset) {
+        g_signal_connect(e->preset, "changed", G_CALLBACK(on_preset_changed), e);
+        g_signal_connect(e->host, "changed", G_CALLBACK(on_host_changed), e);
+    }
     g_signal_connect(e->user, "changed", G_CALLBACK(on_user_changed), e);
     update_warning(e);
 
@@ -333,7 +406,7 @@ edit_dialog(GtkWindow *parent, Server *s, const char *title)
     gtk_notebook_append_page(GTK_NOTEBOOK(nb), t, gtk_label_new("Identidad"));
 
     gtk_widget_show_all(e->dialog);
-    gtk_widget_grab_focus(e->host);
+    gtk_widget_grab_focus(e->preset ? e->preset : e->host);
     for (;;) {
         r = gtk_dialog_run(GTK_DIALOG(e->dialog));
         if (r != GTK_RESPONSE_OK)
