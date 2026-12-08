@@ -4,7 +4,7 @@
  * venga (y si el artículo no lo declara, se prueba UTF-8 y si no
  * Windows-1252, lo habitual en Usenet).
  *
- * Copyright (C) 2026 Sculptor Astro Soft
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef OTTERNEWS_MIME_H

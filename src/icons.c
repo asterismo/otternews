@@ -2,7 +2,7 @@
  * responder, grupos…). Se dibujan con cairo en cada tamaño que pide el
  * tema, así salen nítidos en el menú (16 px) y en la barra (24 px).
  *
- * Copyright (C) 2026 Sculptor Astro Soft
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <math.h>

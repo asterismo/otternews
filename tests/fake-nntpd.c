@@ -13,7 +13,7 @@
  * citas, firmas, quoted-printable, base64, format=flowed y un adjunto.
  * Lo que se publica queda en memoria mientras corre.
  *
- * Copyright (C) 2026 Sculptor Astro Soft
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <stdio.h>

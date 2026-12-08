@@ -1,6 +1,6 @@
 /* icons.h - íconos propios (dibujados con cairo) para lo que GTK2 no trae
  *
- * Copyright (C) 2026 Sculptor Astro Soft
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef OTTERNEWS_ICONS_H

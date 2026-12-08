@@ -9,7 +9,7 @@
  * (mismo servidor, puerto y usuario) se actualiza; si no, se agrega. Las
  * suscripciones y marcas de leído se juntan con las que ya había.
  *
- * Copyright (C) 2026 Sculptor Astro Soft
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef OTTERNEWS_BACKUP_H
