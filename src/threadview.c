@@ -15,6 +15,7 @@
 #include "mime.h"
 #include "feeds.h"
 #include "otternews.h"
+#include "i18n.h"
 
 #define QUOTE_FOLD   4     /* citas de más de N líneas se pliegan */
 #define QUOTE_SHOW   2     /* líneas que se ven de una cita plegada */
@@ -61,9 +62,9 @@ otter_short_date(gint64 t)
     now = g_date_time_new_now_local();
     dd = g_date_time_get_day_of_year(now) - g_date_time_get_day_of_year(dt);
     if (g_date_time_get_year(dt) == g_date_time_get_year(now) && dd == 0)
-        r = g_date_time_format(dt, "hoy %H:%M");
+        r = g_date_time_format(dt, _("today %H:%M"));
     else if (g_date_time_get_year(dt) == g_date_time_get_year(now) && dd == 1)
-        r = g_date_time_format(dt, "ayer %H:%M");
+        r = g_date_time_format(dt, _("yesterday %H:%M"));
     else if (g_date_time_get_year(dt) == g_date_time_get_year(now) ||
              g_date_time_difference(now, dt) < G_TIME_SPAN_DAY * 180)
         r = g_strdup_printf("%d %s %02d:%02d", g_date_time_get_day_of_month(dt),
@@ -352,8 +353,8 @@ render_quote(ThreadView *tv, const TvPost *p, char **lines, int from, int to, in
     if (tv->mono)
         apply_from(tv, body_from, "mono");
     if (n > QUOTE_FOLD && !tv->expand_all) {
-        char *t = open ? g_strdup("▾ plegar la cita\n")
-                       : g_strdup_printf("▸ %d líneas más de la cita\n", n - show);
+        char *t = open ? g_strdup(_("▾ fold the quote\n"))
+                       : g_strdup_printf(_("▸ %d more lines of quote\n"), n - show);
         ins_tag(tv, t, action_tag(tv, "fold", key, 0), "fold");
         g_free(t);
     }
@@ -423,7 +424,7 @@ render_post(ThreadView *tv, const TvPost *p, int index, gboolean show_parent, gb
 
     head_from = from;
     if (p->is_new)
-        ins(tv, "● nuevo  ", "new", NULL);
+        ins(tv, _("● new  "), "new", NULL);
     if (tv->mode == VIEW_TREE && p->depth > 0)
         ins(tv, "↳ ", "meta", NULL);
     ins_tag(tv, p->author, action_tag(tv, "post", p->msgid, index), "author");
@@ -431,7 +432,7 @@ render_post(ThreadView *tv, const TvPost *p, int index, gboolean show_parent, gb
     ins(tv, t, "meta", NULL);
     g_free(t);
     if (show_parent && p->parent_author) {
-        t = g_strdup_printf("   · responde a %s", p->parent_author);
+        t = g_strdup_printf(_("   · replies to %s"), p->parent_author);
         ins(tv, t, "meta", NULL);
         g_free(t);
     }
@@ -440,11 +441,11 @@ render_post(ThreadView *tv, const TvPost *p, int index, gboolean show_parent, gb
         const char *link = a ? article_header(a, "X-Link") : NULL;
         if (link && *link) {
             ins(tv, "      ", NULL);
-            ins_tag(tv, "↗ Abrir", action_tag(tv, "url", link, index), "link");
+            ins_tag(tv, _("↗ Open"), action_tag(tv, "url", link, index), "link");
         }
     } else {
         ins(tv, "      ", NULL);
-        ins_tag(tv, "↩ Responder", action_tag(tv, "reply", p->msgid, index), "link");
+        ins_tag(tv, _("↩ Reply"), action_tag(tv, "reply", p->msgid, index), "link");
     }
     ins(tv, "\n", NULL);
     apply_from(tv, head_from, "head");
@@ -467,11 +468,11 @@ render_post(ThreadView *tv, const TvPost *p, int index, gboolean show_parent, gb
         if (a)
             render_body(tv, p, a->body);
         else if (err) {
-            t = g_strdup_printf("No se pudo bajar el mensaje: %s\n", err);
+            t = g_strdup_printf(_("Could not download the message: %s\n"), err);
             ins(tv, t, "error", NULL);
             g_free(t);
         } else {
-            ins(tv, "Bajando el mensaje…\n", "pending", NULL);
+            ins(tv, _("Downloading the message…\n"), "pending", NULL);
         }
         apply_from(tv, body_from, "body");
     }
@@ -540,11 +541,11 @@ render(ThreadView *tv)
     ins(tv, tv->subject, "title", NULL);
     ins(tv, "\n", NULL);
     t = tv->feed && tv->tree->len == 1
-        ? g_strdup_printf("Canal %s\n", feeds_label(tv->group))
+        ? g_strdup_printf(_("Feed %s\n"), feeds_label(tv->group))
         : g_strdup_printf("%u %s%s en %s · %s\n", tv->tree->len,
                         tv->feed ? "entrada" : "mensaje", tv->tree->len == 1 ? "" : "s",
                         tv->feed ? feeds_label(tv->group) : tv->group,
-                        tv->mode == VIEW_TREE ? "vista en árbol" : "conversación por fecha");
+                        tv->mode == VIEW_TREE ? _("tree view") : _("conversation by date"));
     ins(tv, t, "subtitle", NULL);
     g_free(t);
 
@@ -657,7 +658,7 @@ on_release(GtkWidget *w, GdkEventButton *ev, ThreadView *tv)
         if (!otter_open_uri(tv->view, key, &e)) {
             GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(gtk_widget_get_toplevel(tv->view)),
                 GTK_DIALOG_DESTROY_WITH_PARENT, GTK_MESSAGE_WARNING, GTK_BUTTONS_CLOSE,
-                "No se pudo abrir el navegador");
+                _("Could not open the browser"));
             gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d), "%s\n\n%s", key,
                                                      e ? e->message : "");
             gtk_dialog_run(GTK_DIALOG(d));

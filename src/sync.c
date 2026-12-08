@@ -9,6 +9,7 @@
 #include "store.h"
 #include "feeds.h"
 #include "otternews.h"
+#include "i18n.h"
 
 #define IDLE_LOGOUT  240     /* segundos sin trabajo antes de desconectar */
 #define OVER_CHUNK   500     /* artículos por pedido OVER */
@@ -214,13 +215,13 @@ ensure_conn(Worker *w)
     if (user && *user && !pass) {
         /* hay usuario pero no contraseña: la interfaz la tiene que pedir */
         SyncEvent *ev = ev_new(SYNC_EV_AUTH_ERROR, w->id);
-        ev->text = g_strdup("Falta la contraseña");
+        ev->text = g_strdup(_("The password is missing"));
         emit(ev);
         w->failed = TRUE;
         goto out;
     }
 
-    emit_status(w->id, "Conectando con %s…", host);
+    emit_status(w->id, _("Connecting to %s…"), host);
     used = sec;
     w->conn = nntp_connect(host, port, sec, fpr, NULL, &cert_fpr, &cert_info, &used, &err);
     if (w->conn && used != sec) {
@@ -237,7 +238,7 @@ ensure_conn(Worker *w)
     }
     if (!w->conn) {
         SyncEvent *ev = ev_new(SYNC_EV_ERROR, w->id);
-        ev->text = g_strdup(err ? err->message : "Error desconocido");
+        ev->text = g_strdup(err ? err->message : _("Unknown error"));
         if (err && err->domain == NNTP_ERROR && err->code == NNTP_ERROR_CERT) {
             ev->type = SYNC_EV_CERT_ERROR;
             ev->cert_fpr = cert_fpr; cert_fpr = NULL;
@@ -271,11 +272,11 @@ do_list(Worker *w, GError **err)
     guint       i;
     SyncEvent  *ev;
 
-    emit_status(w->id, "Bajando la lista de grupos…");
+    emit_status(w->id, _("Downloading the list of groups…"));
     active = nntp_list_active(w->conn, err);
     if (!active)
         return FALSE;
-    emit_status(w->id, "Bajando las descripciones de %u grupos…", active->len);
+    emit_status(w->id, _("Downloading the descriptions of %u groups…"), active->len);
     descs = nntp_list_newsgroups(w->conn, err);
     if (!descs) {
         g_ptr_array_free(active, TRUE);
@@ -332,8 +333,8 @@ do_group(Worker *w, const Job *j, GError **err)
     for (lo = from; lo <= high; lo += OVER_CHUNK) {
         gint64 hi = MIN(lo + OVER_CHUNK - 1, high);
         if (high - from + 1 > OVER_CHUNK)
-            emit_status(w->id, "%s: encabezados %" G_GINT64_FORMAT " de %" G_GINT64_FORMAT "…",
-                        j->group, lo - from, high - from + 1);
+            emit_status(w->id, _("%s: headers %lld of %lld…"),
+                        j->group, (long long) (lo - from), (long long) (high - from + 1));
         g_string_truncate(buf, 0);
         if (!nntp_over(w->conn, lo, hi, collect_line, buf, err)) {
             g_string_free(buf, TRUE);
@@ -396,7 +397,7 @@ static gboolean
 do_post(Worker *w, const Job *j, GError **err)
 {
     SyncEvent *ev;
-    emit_status(w->id, "Publicando…");
+    emit_status(w->id, _("Posting…"));
     if (!nntp_post(w->conn, j->raw, err))
         return FALSE;
     ev = ev_new(SYNC_EV_POSTED, w->id);
@@ -430,7 +431,7 @@ do_feed(Worker *w, const Job *j, GError **err)
     FeedResult r;
     SyncEvent *ev;
 
-    emit_status(w->id, "Actualizando «%s»…", j->label ? j->label : j->group);
+    emit_status(w->id, _("Updating “%s”…"), j->label ? j->label : j->group);
     if (!feeds_fetch(j->group, j->url, &r, err))
         return FALSE;
     ev = ev_new(SYNC_EV_GROUP, w->id);
@@ -455,7 +456,7 @@ do_feed_article(Worker *w, const Job *j, GError **err)
     SyncEvent *ev;
     if (!store_has_article(w->id, j->msgid)) {
         g_set_error(err, g_quark_from_static_string("otternews-canales"), 1,
-                    "La entrada ya no está en la caché");
+                    _("The entry is no longer in the cache"));
         return FALSE;
     }
     ev = ev_new(SYNC_EV_ARTICLE, w->id);
@@ -522,8 +523,8 @@ worker_main(gpointer data)
             w->had_error = TRUE;
         if (!ok)
             emit_job_error(w, j, err ? err->message
-                                     : (w->failed ? "No se pudo conectar con el servidor"
-                                                  : "Error de conexión"));
+                                     : (w->failed ? _("Could not connect to the server")
+                                                  : _("Connection error")));
         g_clear_error(&err);
         job_free(j);
 
@@ -753,23 +754,23 @@ test_thread(gpointer data)
     t->r.used_sec = used;
     if (!c) {
         t->r.ok = FALSE;
-        t->r.text = g_strdup(err ? err->message : "Error desconocido");
+        t->r.text = g_strdup(err ? err->message : _("Unknown error"));
         t->r.cert_error = err && err->domain == NNTP_ERROR && err->code == NNTP_ERROR_CERT;
         t->r.auth_error = err && err->domain == NNTP_ERROR && err->code == NNTP_ERROR_AUTH;
     } else {
         GString *s = g_string_new(NULL);
         char   **caps = nntp_capabilities(c);
-        g_string_append_printf(s, "Conectado (%s). %s",
+        g_string_append_printf(s, _("Connected (%s). %s"),
                                server_security_name(used),
-                               nntp_posting_allowed(c) ? "Se puede publicar."
-                                                       : "Solo lectura.");
+                               nntp_posting_allowed(c) ? _("Posting is allowed.")
+                                                       : _("Read only."));
         if (nntp_authenticated(c))
-            g_string_append(s, " Sesión iniciada.");
+            g_string_append(s, _(" Logged in."));
         if (*nntp_greeting(c))
             g_string_append_printf(s, "\n%s", nntp_greeting(c));
         if (caps && caps[0]) {
             char *j = g_strjoinv(" ", caps);
-            g_string_append_printf(s, "\nCapacidades: %s", j);
+            g_string_append_printf(s, _("\nCapabilities: %s"), j);
             g_free(j);
         }
         t->r.ok = TRUE;
@@ -823,7 +824,7 @@ feed_test_thread(gpointer data)
     GError   *err = NULL;
     t->r.ok = feeds_probe(t->url, &t->r.url, &t->r.title, &t->r.site, &t->r.items, &err);
     if (!t->r.ok)
-        t->r.error = g_strdup(err ? err->message : "Error desconocido");
+        t->r.error = g_strdup(err ? err->message : _("Unknown error"));
     g_clear_error(&err);
     g_idle_add(feed_test_done, t);
     return NULL;

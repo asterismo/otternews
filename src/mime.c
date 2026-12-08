@@ -8,6 +8,7 @@
 #include <string.h>
 #include "mime.h"
 #include "otternews.h"
+#include "i18n.h"
 
 /* ====================================================================
  * Charsets
@@ -1136,7 +1137,7 @@ mime_html_to_text(const char *html, const char *base_url)
         } else if (!strcmp(name, "img") && !closing) {
             char *alt = h2t_attr(lt, gt, "alt");
             char *src = h2t_attr(lt, gt, "src");
-            char *s = alt && *alt ? g_strdup_printf("[imagen: %s]", alt) : g_strdup("[imagen]");
+            char *s = alt && *alt ? g_strdup_printf(_("[image: %s]"), alt) : g_strdup(_("[image]"));
             h.space = !h.line_start;
             h2t_str(&h, s);
             if (h.links_on && src && *src && !g_str_has_prefix(src, "data:")) {
@@ -1194,7 +1195,7 @@ mime_html_to_text(const char *html, const char *base_url)
             g_string_truncate(r, r->len - 1);
         if (h.links->len) {
             guint j;
-            g_string_append(r, "\n\nEnlaces:");
+            g_string_append(r, _("\n\nLinks:"));
             for (j = 0; j < h.links->len; j++)
                 g_string_append_printf(r, "\n[%u] %s", j + 1, (char *) h.links->pdata[j]);
         }
@@ -1238,8 +1239,8 @@ note_part(GPtrArray *hs, const CType *ct, gsize len, Decoded *d)
         fname = mime_decode_words(name);
     }
     size = g_format_size(len * 3 / 4);   /* aprox.: casi siempre va en base64 */
-    g_string_append_printf(d->notes, "[Adjunto no mostrado: %s (%s, %s)]\n",
-                           fname ? fname : "sin nombre", ct->type, size);
+    g_string_append_printf(d->notes, _("[Attachment not shown: %s (%s, %s)]\n"),
+                           fname ? fname : _("unnamed"), ct->type, size);
     g_free(size);
     g_free(fname);
 }
@@ -1456,6 +1457,27 @@ is_blank(const char *s)
     return TRUE;
 }
 
+/* La línea «Fulano escribió:» de una cita, en el idioma de la plantilla
+ * traducida (y también en español e inglés, por las citas viejas) */
+gboolean
+mime_is_attribution(const char *line)
+{
+    const char *fmt = _("%s wrote:\n"), *p = strstr(fmt, "%s");
+    char       *tail = g_strstrip(g_strdup(p ? p + 2 : fmt));
+    gboolean    r = *tail && g_str_has_suffix(line, tail);
+    g_free(tail);
+    return r || g_str_has_suffix(line, "escribió:") || g_str_has_suffix(line, "wrote:");
+}
+
+/* La nota «[Adjunto no mostrado: …]» que se agrega al mostrar un mensaje */
+gboolean
+mime_is_attachment_note(const char *line)
+{
+    const char *fmt = _("[Attachment not shown: %s (%s, %s)]\n"), *p = strstr(fmt, "%s");
+    size_t      n = p ? (size_t) (p - fmt) : 0;
+    return (n && strncmp(line, fmt, n) == 0) || g_str_has_prefix(line, "[Adjunto no mostrado:");
+}
+
 char *
 mime_quote_reply(const char *author, const char *body)
 {
@@ -1474,10 +1496,10 @@ mime_quote_reply(const char *author, const char *body)
         first++;
     while (last >= first && is_blank(lines[last]))
         last--;
-    g_string_append_printf(out, "%s escribió:\n", author && *author ? author : "Alguien");
+    g_string_append_printf(out, _("%s wrote:\n"), author && *author ? author : _("Someone"));
     for (i = first; i <= last; i++) {
         const char *l = lines[i];
-        if (g_str_has_prefix(l, "[Adjunto no mostrado:"))
+        if (mime_is_attachment_note(l))
             continue;
         if (l[0] == '>')
             g_string_append_printf(out, ">%s\n", l);
@@ -1600,7 +1622,7 @@ mime_build_post(const Identity *id, const char *newsgroups, const char *followup
     g_string_append_printf(h, "Newsgroups: %s\n", groups);
     g_free(groups);
     subj = g_strstrip(g_strdup(subject ? subject : ""));
-    s = mime_encode_words(*subj ? subj : "(sin asunto)");
+    s = mime_encode_words(*subj ? subj : _("(no subject)"));
     g_string_append_printf(h, "Subject: %s\n", s);
     g_free(s);
     g_free(subj);

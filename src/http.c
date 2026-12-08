@@ -7,6 +7,7 @@
 #include <string.h>
 #include "http.h"
 #include "otternews.h"
+#include "i18n.h"
 
 #define HTTP_TIMEOUT   30                 /* segundos */
 #define MAX_REDIRECTS  5
@@ -40,7 +41,7 @@ read_line(GDataInputStream *in, GCancellable *cancel, GError **err)
     char *l = g_data_input_stream_read_line(in, &n, cancel, err);
     if (!l) {
         if (err && !*err)
-            g_set_error(err, HTTP_ERROR, 1, "El servidor cerró la conexión");
+            g_set_error(err, HTTP_ERROR, 1, _("The server closed the connection"));
         return NULL;
     }
     if (n && l[n - 1] == '\r')
@@ -57,13 +58,13 @@ read_exact(GInputStream *in, GByteArray *out, gsize n, GCancellable *cancel, GEr
         if (r < 0)
             return FALSE;
         if (r == 0) {
-            g_set_error(err, HTTP_ERROR, 1, "La respuesta llegó cortada");
+            g_set_error(err, HTTP_ERROR, 1, _("The response arrived truncated"));
             return FALSE;
         }
         g_byte_array_append(out, buf, r);
         n -= r;
         if (out->len > MAX_BODY) {
-            g_set_error(err, HTTP_ERROR, 1, "La respuesta es demasiado grande");
+            g_set_error(err, HTTP_ERROR, 1, _("The response is too large"));
             return FALSE;
         }
     }
@@ -83,7 +84,7 @@ gunzip(const guint8 *data, gsize len, GError **err)
     while ((r = g_input_stream_read(conv, buf, sizeof buf, NULL, err)) > 0) {
         g_byte_array_append(out, buf, r);
         if (out->len > MAX_BODY) {
-            g_set_error(err, HTTP_ERROR, 1, "La respuesta es demasiado grande");
+            g_set_error(err, HTTP_ERROR, 1, _("The response is too large"));
             r = -1;
             break;
         }
@@ -157,7 +158,7 @@ request(GUri *uri, const char *etag, const char *last_modified, GCancellable *ca
     if (!(line = read_line(in, cancel, err)))
         goto done;
     if (!g_str_has_prefix(line, "HTTP/") || !strchr(line, ' ')) {
-        g_set_error(err, HTTP_ERROR, 1, "Respuesta que no es HTTP: %.60s", line);
+        g_set_error(err, HTTP_ERROR, 1, _("Response that is not HTTP: %.60s"), line);
         goto done;
     }
     status = atoi(strchr(line, ' ') + 1);
@@ -233,7 +234,7 @@ request(GUri *uri, const char *etag, const char *last_modified, GCancellable *ca
         }
     } else if (clen >= 0) {
         if (clen > MAX_BODY)
-            g_set_error(err, HTTP_ERROR, 1, "La respuesta es demasiado grande");
+            g_set_error(err, HTTP_ERROR, 1, _("The response is too large"));
         else
             read_exact(G_INPUT_STREAM(in), body, clen, cancel, err);
     } else {
@@ -242,7 +243,7 @@ request(GUri *uri, const char *etag, const char *last_modified, GCancellable *ca
         while ((n = g_input_stream_read(G_INPUT_STREAM(in), buf, sizeof buf, cancel, err)) > 0) {
             g_byte_array_append(body, buf, n);
             if (body->len > MAX_BODY) {
-                g_set_error(err, HTTP_ERROR, 1, "La respuesta es demasiado grande");
+                g_set_error(err, HTTP_ERROR, 1, _("The response is too large"));
                 break;
             }
         }
@@ -292,8 +293,9 @@ http_get(const char *url, const char *etag, const char *last_modified, GCancella
         if (!uri || !g_uri_get_host(uri) || !*g_uri_get_host(uri) ||
             (g_ascii_strcasecmp(g_uri_get_scheme(uri), "http") != 0 &&
              g_ascii_strcasecmp(g_uri_get_scheme(uri), "https") != 0)) {
-            g_set_error(err, HTTP_ERROR, 1, "Dirección inválida: %s (tiene que empezar con "
-                        "http:// o https://)", cur);
+            g_set_error(err, HTTP_ERROR, 1, _("Invalid address: %s (it "
+                                              "must start with http:// or "
+                                              "https://)"), cur);
             if (uri)
                 g_uri_unref(uri);
             g_free(cur);
@@ -303,10 +305,10 @@ http_get(const char *url, const char *etag, const char *last_modified, GCancella
         if (!r && err && *err && (*err)->domain != HTTP_ERROR) {
             /* los mensajes de GIO vienen en el idioma del sistema; se aclara de qué se trata */
             if ((*err)->domain == G_TLS_ERROR)
-                g_prefix_error(err, "No se pudo abrir la conexión cifrada con %s: ",
+                g_prefix_error(err, _("Could not open the encrypted connection to %s: "),
                                g_uri_get_host(uri));
             else
-                g_prefix_error(err, "No se pudo conectar con %s: ", g_uri_get_host(uri));
+                g_prefix_error(err, _("Could not connect to %s: "), g_uri_get_host(uri));
         }
         g_uri_unref(uri);
         if (!r) {
@@ -320,7 +322,7 @@ http_get(const char *url, const char *etag, const char *last_modified, GCancella
             g_free(loc);
             g_free(cur);
             if (!next) {
-                g_set_error(err, HTTP_ERROR, 1, "Redirección inválida");
+                g_set_error(err, HTTP_ERROR, 1, _("Invalid redirection"));
                 return NULL;
             }
             cur = next;
@@ -328,10 +330,10 @@ http_get(const char *url, const char *etag, const char *last_modified, GCancella
         }
         g_free(loc);
         if (r->status != 200 && r->status != 304) {
-            g_set_error(err, HTTP_ERROR, r->status, "El servidor respondió %d%s", r->status,
-                        r->status == 404 ? " (no existe esa dirección)"
-                        : r->status == 403 ? " (acceso prohibido)"
-                        : r->status >= 500 ? " (error del servidor)" : "");
+            g_set_error(err, HTTP_ERROR, r->status, _("The server answered %d%s"), r->status,
+                        r->status == 404 ? _(" (that address does not exist)")
+                        : r->status == 403 ? _(" (access forbidden)")
+                        : r->status >= 500 ? _(" (server error)") : "");
             http_response_free(r);
             g_free(cur);
             return NULL;
@@ -339,7 +341,7 @@ http_get(const char *url, const char *etag, const char *last_modified, GCancella
         r->final_url = cur;
         return r;
     }
-    g_set_error(err, HTTP_ERROR, 1, "Demasiadas redirecciones");
+    g_set_error(err, HTTP_ERROR, 1, _("Too many redirections"));
     g_free(cur);
     return NULL;
 }

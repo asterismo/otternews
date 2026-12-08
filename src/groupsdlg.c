@@ -12,6 +12,7 @@
 #include "newsrc.h"
 #include "sync.h"
 #include "icons.h"
+#include "i18n.h"
 
 enum { C_SUB, C_NAME, C_DESC, C_COUNT, C_STATUS, C_KEY, C_TIP, C_N };
 
@@ -73,7 +74,7 @@ fill(GroupsDlg *gd)
         GtkTreeIter it;
         char       *key, *k2, *count, *tip;
         gboolean    sub = newsrc_is_subscribed(nr, g->name);
-        const char *st = g->status == 'm' ? "moderado" : g->status == 'n' ? "solo lectura"
+        const char *st = g->status == 'm' ? "moderado" : g->status == 'n' ? _("read only")
                        : g->status == 'x' ? "cerrado" : "";
         k2 = g_strconcat(g->name, " ", g->desc, NULL);
         key = fold(k2);
@@ -92,10 +93,10 @@ fill(GroupsDlg *gd)
     gtk_tree_view_set_model(GTK_TREE_VIEW(gd->view), gd->filter);
     gtk_tree_model_filter_refilter(GTK_TREE_MODEL_FILTER(gd->filter));
     if (l->len)
-        set_info(gd, "%u grupos en el servidor, %u suscripto%s.", l->len, subs,
-                 subs == 1 ? "" : "s");
+        set_info(gd, ngettext("%u groups on the server, %u subscribed.",
+                              "%u groups on the server, %u subscribed.", subs), l->len, subs);
     else
-        set_info(gd, "Todavía no está la lista de grupos de este servidor.");
+        set_info(gd, _("The list of groups of this server is not here yet."));
     g_ptr_array_free(l, TRUE);
 }
 
@@ -162,7 +163,7 @@ toggle_path(GroupsDlg *gd, GtkTreePath *fpath)
     sub = !sub;
     gtk_list_store_set(gd->store, &it, C_SUB, sub, -1);
     newsrc_set_subscribed(newsrc_get(gd->sid), name, sub);
-    set_info(gd, sub ? "Te suscribiste a %s." : "Ya no estás suscripto a %s.", name);
+    set_info(gd, sub ? _("You subscribed to %s.") : _("You are no longer subscribed to %s."), name);
     if (gd->changed)
         gd->changed(gd->sid, name, sub, gd->data);
     g_free(name);
@@ -186,7 +187,7 @@ static void
 on_refresh(GtkWidget *w, GroupsDlg *gd)
 {
     gtk_widget_set_sensitive(gd->refresh, FALSE);
-    set_info(gd, "Pidiendo la lista al servidor…");
+    set_info(gd, _("Asking the server for the list…"));
     sync_list_groups(gd->sid);
 }
 
@@ -204,7 +205,7 @@ on_sync_event(const SyncEvent *ev, gpointer data)
     } else if ((ev->type == SYNC_EV_ERROR || ev->type == SYNC_EV_AUTH_ERROR ||
                 ev->type == SYNC_EV_CERT_ERROR) && !gtk_widget_get_sensitive(gd->refresh)) {
         gtk_widget_set_sensitive(gd->refresh, TRUE);
-        set_info(gd, "No se pudo bajar la lista: %s", ev->text);
+        set_info(gd, _("Could not download the list: %s"), ev->text);
     }
 }
 
@@ -265,7 +266,7 @@ groupsdlg_open(GtkWindow *parent, const Server *s, GroupsChangedFunc changed, gp
     g_hash_table_insert(open_dialogs, g_strdup(s->id), gd);
 
     gd->win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    title = g_strdup_printf("Grupos de %s", server_label(s));
+    title = g_strdup_printf(_("Groups of %s"), server_label(s));
     gtk_window_set_title(GTK_WINDOW(gd->win), title);
     g_free(title);
     gtk_window_set_transient_for(GTK_WINDOW(gd->win), parent);
@@ -277,14 +278,14 @@ groupsdlg_open(GtkWindow *parent, const Server *s, GroupsChangedFunc changed, gp
     gtk_container_add(GTK_CONTAINER(gd->win), vb);
 
     hb = gtk_hbox_new(FALSE, 6);
-    l = gtk_label_new_with_mnemonic("_Buscar:");
+    l = gtk_label_new_with_mnemonic(_("_Search:"));
     gtk_box_pack_start(GTK_BOX(hb), l, FALSE, FALSE, 0);
     gd->search = gtk_entry_new();
     gtk_label_set_mnemonic_widget(GTK_LABEL(l), gd->search);
-    gtk_widget_set_tooltip_text(gd->search, "Busca en el nombre y en la descripción");
+    gtk_widget_set_tooltip_text(gd->search, _("Searches the name and the description"));
     g_signal_connect(gd->search, "changed", G_CALLBACK(on_search), gd);
     gtk_box_pack_start(GTK_BOX(hb), gd->search, TRUE, TRUE, 0);
-    gd->only_subs = gtk_check_button_new_with_mnemonic("Solo los _suscriptos");
+    gd->only_subs = gtk_check_button_new_with_mnemonic(_("Only _subscribed"));
     g_signal_connect(gd->only_subs, "toggled", G_CALLBACK(on_only_subs), gd);
     gtk_box_pack_start(GTK_BOX(hb), gd->only_subs, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vb), hb, FALSE, FALSE, 0);
@@ -298,19 +299,19 @@ groupsdlg_open(GtkWindow *parent, const Server *s, GroupsChangedFunc changed, gp
     gtk_tree_view_set_tooltip_column(GTK_TREE_VIEW(gd->view), C_TIP);
     r = gtk_cell_renderer_toggle_new();
     g_signal_connect(r, "toggled", G_CALLBACK(on_toggled), gd);
-    c = gtk_tree_view_column_new_with_attributes("Suscripto", r, "active", C_SUB, NULL);
+    c = gtk_tree_view_column_new_with_attributes(_("Subscribed"), r, "active", C_SUB, NULL);
     gtk_tree_view_append_column(GTK_TREE_VIEW(gd->view), c);
-    c = text_col(gd, "Grupo", C_NAME, FALSE);
+    c = text_col(gd, _("Group"), C_NAME, FALSE);
     gtk_tree_view_column_set_min_width(c, 160);
-    text_col(gd, "Descripción", C_DESC, TRUE);
+    text_col(gd, _("Description"), C_DESC, TRUE);
     {
         GList *cells;
-        c = text_col(gd, "Artículos", C_COUNT, FALSE);
+        c = text_col(gd, _("Articles"), C_COUNT, FALSE);
         cells = gtk_cell_layout_get_cells(GTK_CELL_LAYOUT(c));
         g_object_set(cells->data, "xalign", 1.0, NULL);
         g_list_free(cells);
     }
-    text_col(gd, "Estado", C_STATUS, FALSE);
+    text_col(gd, _("Status"), C_STATUS, FALSE);
     g_signal_connect(gd->view, "row-activated", G_CALLBACK(on_activated), gd);
     gtk_tree_view_set_search_column(GTK_TREE_VIEW(gd->view), C_NAME);
     sw = gtk_scrolled_window_new(NULL, NULL);
@@ -327,10 +328,10 @@ groupsdlg_open(GtkWindow *parent, const Server *s, GroupsChangedFunc changed, gp
     gtk_box_pack_start(GTK_BOX(hb), gd->info, TRUE, TRUE, 0);
     bb = gtk_hbutton_box_new();
     gtk_box_set_spacing(GTK_BOX(bb), 6);
-    gd->refresh = gtk_button_new_with_mnemonic("_Actualizar lista");
+    gd->refresh = gtk_button_new_with_mnemonic(_("_Refresh List"));
     gtk_button_set_image(GTK_BUTTON(gd->refresh),
                          gtk_image_new_from_stock(GTK_STOCK_REFRESH, GTK_ICON_SIZE_BUTTON));
-    gtk_widget_set_tooltip_text(gd->refresh, "Volver a pedir la lista completa al servidor");
+    gtk_widget_set_tooltip_text(gd->refresh, _("Ask the server for the whole list again"));
     g_signal_connect(gd->refresh, "clicked", G_CALLBACK(on_refresh), gd);
     gtk_container_add(GTK_CONTAINER(bb), gd->refresh);
     b = gtk_button_new_from_stock(GTK_STOCK_CLOSE);

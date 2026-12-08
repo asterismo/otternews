@@ -8,6 +8,7 @@
 #include <math.h>
 #include <gtk/gtk.h>
 #include "icons.h"
+#include "i18n.h"
 
 typedef void (*DrawFn)(cairo_t *cr);
 

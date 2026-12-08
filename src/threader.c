@@ -5,6 +5,7 @@
  */
 #include <string.h>
 #include "threader.h"
+#include "i18n.h"
 
 typedef struct Node Node;
 struct Node {
@@ -289,7 +290,7 @@ threader_build(GPtrArray *overviews)
         t->subject = mime_strip_re(t->starter->subject);
         if (!*t->subject) {
             g_free(t->subject);
-            t->subject = g_strdup("(sin asunto)");
+            t->subject = g_strdup(_("(no subject)"));
         }
         for (k = 0; k < posts->len; k++) {
             gint64 d = ((TPost *) posts->pdata[k])->ov->date;

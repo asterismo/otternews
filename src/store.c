@@ -14,6 +14,7 @@
 #include "server.h"
 #include "mime.h"
 #include "otternews.h"
+#include "i18n.h"
 
 static char *
 server_dir(const char *sid)
@@ -157,7 +158,7 @@ store_append_over(const char *sid, const char *group, const char *lines, gsize l
     if (fd >= 0) {
         /* una sola escritura: quien lea a la vez ve líneas enteras o nada */
         if (write(fd, lines, len) != (gssize) len)
-            g_warning("No se pudo escribir %s: %s", path, g_strerror(errno));
+            g_warning(_("Could not write %s: %s"), path, g_strerror(errno));
         close(fd);
     }
     g_free(path);

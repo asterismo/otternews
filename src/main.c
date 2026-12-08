@@ -16,6 +16,7 @@
 #include "prefs.h"
 #include "icons.h"
 #include "otternews.h"
+#include "i18n.h"
 
 #ifndef DATADIR
 #define DATADIR "/usr/local/share"
@@ -27,9 +28,23 @@ main(int argc, char **argv)
     MainWin *mw;
 
     setlocale(LC_ALL, "");
+    /* sin instalar, las traducciones de ./locale (las que arma make) */
+    {
+        char *mo = g_build_filename("locale", "es", "LC_MESSAGES", GETTEXT_PACKAGE ".mo", NULL);
+        char *inst = g_build_filename(LOCALEDIR, "es", "LC_MESSAGES", GETTEXT_PACKAGE ".mo", NULL);
+        if (g_file_test(mo, G_FILE_TEST_EXISTS) && !g_file_test(inst, G_FILE_TEST_EXISTS))
+            bindtextdomain(GETTEXT_PACKAGE, "locale");
+        else
+            bindtextdomain(GETTEXT_PACKAGE, LOCALEDIR);
+        g_free(mo);
+        g_free(inst);
+    }
+    bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8");
+    textdomain(GETTEXT_PACKAGE);
     if (argc > 1 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help"))) {
-        g_print("Uso: %s\n\nLector de grupos de noticias (Usenet/NNTP) y canales RSS/Atom, solo texto.\n"
-                "Configuración en ~/.config/otternews/, caché en ~/.local/share/otternews/.\n",
+        g_print(_("Usage: %s\n\nNewsgroup (Usenet/NNTP) and RSS/Atom feed "
+                  "reader, text only.\nSettings in ~/.config/otternews/, "
+                  "cache in ~/.local/share/otternews/.\n"),
                 argv[0]);
         return 0;
     }

@@ -10,6 +10,7 @@
 #include "prefs.h"
 #include "feeds.h"
 #include "otternews.h"
+#include "i18n.h"
 
 #define BACKUP_ERROR (g_quark_from_static_string("otternews-respaldo"))
 #define PREF_PREFIX  "pref-"
@@ -27,9 +28,9 @@ backup_export(const char *path, gboolean with_passwords, GError **err)
     guint      i;
 
     g_key_file_set_comment(kf, NULL, NULL,
-        " Respaldo de la configuración de OtterNews: servidores, identidades,\n"
-        " suscripciones, marcas de leído y preferencias. Se recupera con\n"
-        " Archivo → Importar configuración.", NULL);
+        _(" OtterNews settings backup: servers, identities,\n "
+          "subscriptions, read marks and preferences. Restore it with\n "
+          "File → Import Settings."), NULL);
     g_key_file_set_string(kf, "otternews", "version", OTTER_VERSION);
     g_key_file_set_string(kf, "otternews", "fecha", date);
     g_key_file_set_boolean(kf, "otternews", "contrasenas", with_passwords);
@@ -70,7 +71,7 @@ load(const char *path, GError **err)
         return NULL;
     }
     if (!g_key_file_has_group(kf, "otternews")) {
-        g_set_error(err, BACKUP_ERROR, 1, "El archivo no es un respaldo de OtterNews.");
+        g_set_error(err, BACKUP_ERROR, 1, _("The file is not an OtterNews backup."));
         g_key_file_free(kf);
         return NULL;
     }

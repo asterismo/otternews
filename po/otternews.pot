@@ -1,0 +1,1640 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR Sculptor Astro Soft
+# This file is distributed under the same license as the otternews package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: otternews\n"
+"Report-Msgid-Bugs-To: https://github.com/asterismo/otternews/issues\n"
+"POT-Creation-Date: 2026-12-08 09:59-0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/backup.c:31
+msgid ""
+" OtterNews settings backup: servers, identities,\n"
+" subscriptions, read marks and preferences. Restore it with\n"
+" File → Import Settings."
+msgstr ""
+
+#: src/backup.c:74
+msgid "The file is not an OtterNews backup."
+msgstr ""
+
+#: src/compose.c:102
+msgid "Your email address is missing"
+msgstr ""
+
+#: src/compose.c:103
+msgid ""
+"Usenet requires a sender with an email address. Fill it in at Edit → Servers "
+"→ Edit → Identity."
+msgstr ""
+
+#: src/compose.c:108
+msgid "The group is missing"
+msgstr ""
+
+#: src/compose.c:108
+msgid "Enter at least one group in “Groups”."
+msgstr ""
+
+#: src/compose.c:113
+msgid "The subject is missing"
+msgstr ""
+
+#: src/compose.c:118
+msgid "The message is empty"
+msgstr ""
+
+#: src/compose.c:119
+msgid "The reply only has the quote: write something of your own."
+msgstr ""
+
+#: src/compose.c:124
+msgid "Post to several groups at once?"
+msgstr ""
+
+#: src/compose.c:125
+msgid ""
+"The replies will go to all of them. To gather them in one, put that group in "
+"“Follow-up” (Followup-To)."
+msgstr ""
+
+#: src/compose.c:126
+msgid "_Post Anyway"
+msgstr ""
+
+#: src/compose.c:129
+msgid "The server is not connected"
+msgstr ""
+
+#: src/compose.c:129
+msgid "Try again in a moment."
+msgstr ""
+
+#: src/compose.c:143 src/sync.c:400
+msgid "Posting…"
+msgstr ""
+
+#: src/compose.c:168
+msgid "The server did not accept the message"
+msgstr ""
+
+#: src/compose.c:179
+msgid "Still posting"
+msgstr ""
+
+#: src/compose.c:179
+msgid "If you close now you will not know whether the server accepted it."
+msgstr ""
+
+#: src/compose.c:184
+msgid "_Close Anyway"
+msgstr ""
+
+#: src/compose.c:186
+msgid "Discard the message?"
+msgstr ""
+
+#: src/compose.c:186
+msgid "_Discard"
+msgstr ""
+
+#: src/compose.c:242
+#, c-format
+msgid "%s — OtterNews"
+msgstr ""
+
+#: src/compose.c:242 src/mainwin.c:1957
+msgid "New Topic"
+msgstr ""
+
+#: src/compose.c:271
+msgid "(email missing)"
+msgstr ""
+
+#: src/compose.c:279
+msgid "_Groups:"
+msgstr ""
+
+#: src/compose.c:281
+msgid "Separated by commas. Better just one."
+msgstr ""
+
+#: src/compose.c:282
+msgid "_Follow-up:"
+msgstr ""
+
+#: src/compose.c:284
+msgid "Followup-To: which group the replies go to. Empty: the same groups."
+msgstr ""
+
+#: src/compose.c:287
+msgid "_Subject:"
+msgstr ""
+
+#: src/compose.c:312
+#, c-format
+msgid ""
+"<span size=\"small\" foreground=\"#8D99AE\">The signature is added:\n"
+"-- \n"
+"%s</span>"
+msgstr ""
+
+#: src/compose.c:324
+msgid "_Wrap lines at 72 columns"
+msgstr ""
+
+#: src/compose.c:326
+msgid ""
+"When posting, breaks long paragraphs. Quotes and the signature are not "
+"touched."
+msgstr ""
+
+#: src/compose.c:337
+msgid "_Post"
+msgstr ""
+
+#: src/compose.c:342
+msgid "Post to the group (Ctrl+Enter)"
+msgstr ""
+
+#: src/feed.c:218 src/feeddlg.c:66
+msgid "(untitled)"
+msgstr ""
+
+#: src/feed.c:404
+msgid "Unnamed feed"
+msgstr ""
+
+#: src/feed.c:502
+msgid "The file is not an OPML list."
+msgstr ""
+
+#: src/feed.c:518
+msgid "Feeds"
+msgstr ""
+
+#: src/feeddlg.c:61
+#, c-format
+msgid "%u entry now"
+msgid_plural "%u entries now"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/feeddlg.c:99
+msgid "<i>Looking for the feed…</i>"
+msgstr ""
+
+#: src/feeddlg.c:121
+msgid "Add an RSS Feed"
+msgstr ""
+
+#: src/feeddlg.c:131
+msgid ""
+"Enter the address of the feed (RSS or Atom), or that of the site's page: if "
+"the page announces a feed, OtterNews finds it."
+msgstr ""
+
+#: src/feeddlg.c:144
+msgid "_Find"
+msgstr ""
+
+#: src/feeddlg.c:176
+msgid "That feed is already in the list."
+msgstr ""
+
+#: src/feeddlg.c:202
+msgid "Rename the Feed"
+msgstr ""
+
+#: src/feeddlg.c:210
+msgid "Name (empty = the one the feed gives):"
+msgstr ""
+
+#: src/feeddlg.c:241
+#, c-format
+msgid "Remove the feed “%s”?"
+msgstr ""
+
+#: src/feeddlg.c:245
+#, c-format
+msgid ""
+"Its saved entries are deleted too.\n"
+"\n"
+"%s"
+msgstr ""
+
+#: src/feeddlg.c:269
+msgid "Import Feeds (OPML)"
+msgstr ""
+
+#: src/feeddlg.c:275
+msgid "Feed lists (*.opml, *.xml)"
+msgstr ""
+
+#: src/feeddlg.c:281 src/mainwin.c:1326
+msgid "All files"
+msgstr ""
+
+#: src/feeddlg.c:291
+msgid "Could not read the feed list"
+msgstr ""
+
+#: src/feeddlg.c:310
+#, c-format
+msgid "%d new feed"
+msgid_plural "%d new feeds"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/feeddlg.c:312
+#, c-format
+msgid "; %d was already in the list"
+msgid_plural "; %d were already in the list"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/feeddlg.c:314
+msgid "Feeds imported"
+msgstr ""
+
+#: src/feeddlg.c:333
+msgid "There are no feeds to export"
+msgstr ""
+
+#: src/feeddlg.c:336
+msgid "Export Feeds (OPML)"
+msgstr ""
+
+#: src/feeddlg.c:357
+msgid "OtterNews feeds"
+msgstr ""
+
+#: src/feeddlg.c:359 src/mainwin.c:1294
+msgid "Could not export"
+msgstr ""
+
+#: src/feeds.c:151
+msgid ""
+" OtterNews RSS/Atom feeds. The read marks are in newsrc-rss\n"
+" and the entries in ~/.local/share/otternews/rss/."
+msgstr ""
+
+#: src/feeds.c:324 src/server.c:318 src/store.c:161
+#, c-format
+msgid "Could not write %s: %s"
+msgstr ""
+
+#: src/feeds.c:406
+#, c-format
+msgid "What is at %s is not an RSS or Atom feed"
+msgstr ""
+
+#: src/feeds.c:549
+#, c-format
+msgid "There is no RSS or Atom feed at %s, nor a page that announces one."
+msgstr ""
+
+#: src/groupsdlg.c:77
+msgid "read only"
+msgstr ""
+
+#: src/groupsdlg.c:96
+#, c-format
+msgid "%u groups on the server, %u subscribed."
+msgid_plural "%u groups on the server, %u subscribed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/groupsdlg.c:99
+msgid "The list of groups of this server is not here yet."
+msgstr ""
+
+#: src/groupsdlg.c:166
+#, c-format
+msgid "You subscribed to %s."
+msgstr ""
+
+#: src/groupsdlg.c:166
+#, c-format
+msgid "You are no longer subscribed to %s."
+msgstr ""
+
+#: src/groupsdlg.c:190
+msgid "Asking the server for the list…"
+msgstr ""
+
+#: src/groupsdlg.c:208
+#, c-format
+msgid "Could not download the list: %s"
+msgstr ""
+
+#: src/groupsdlg.c:269
+#, c-format
+msgid "Groups of %s"
+msgstr ""
+
+#: src/groupsdlg.c:281
+msgid "_Search:"
+msgstr ""
+
+#: src/groupsdlg.c:285
+msgid "Searches the name and the description"
+msgstr ""
+
+#: src/groupsdlg.c:288
+msgid "Only _subscribed"
+msgstr ""
+
+#: src/groupsdlg.c:302
+msgid "Subscribed"
+msgstr ""
+
+#: src/groupsdlg.c:304
+msgid "Group"
+msgstr ""
+
+#: src/groupsdlg.c:306
+msgid "Description"
+msgstr ""
+
+#: src/groupsdlg.c:309
+msgid "Articles"
+msgstr ""
+
+#: src/groupsdlg.c:314
+msgid "Status"
+msgstr ""
+
+#: src/groupsdlg.c:331
+msgid "_Refresh List"
+msgstr ""
+
+#: src/groupsdlg.c:334
+msgid "Ask the server for the whole list again"
+msgstr ""
+
+#: src/http.c:44 src/nntp.c:45
+msgid "The server closed the connection"
+msgstr ""
+
+#: src/http.c:61
+msgid "The response arrived truncated"
+msgstr ""
+
+#: src/http.c:67 src/http.c:87 src/http.c:237 src/http.c:246
+msgid "The response is too large"
+msgstr ""
+
+#: src/http.c:161
+#, c-format
+msgid "Response that is not HTTP: %.60s"
+msgstr ""
+
+#: src/http.c:296
+#, c-format
+msgid "Invalid address: %s (it must start with http:// or https://)"
+msgstr ""
+
+#: src/http.c:308
+#, c-format
+msgid "Could not open the encrypted connection to %s: "
+msgstr ""
+
+#: src/http.c:311
+#, c-format
+msgid "Could not connect to %s: "
+msgstr ""
+
+#: src/http.c:325
+msgid "Invalid redirection"
+msgstr ""
+
+#: src/http.c:333
+#, c-format
+msgid "The server answered %d%s"
+msgstr ""
+
+#: src/http.c:334
+msgid " (that address does not exist)"
+msgstr ""
+
+#: src/http.c:335
+msgid " (access forbidden)"
+msgstr ""
+
+#: src/http.c:336
+msgid " (server error)"
+msgstr ""
+
+#: src/http.c:344
+msgid "Too many redirections"
+msgstr ""
+
+#: src/main.c:45
+#, c-format
+msgid ""
+"Usage: %s\n"
+"\n"
+"Newsgroup (Usenet/NNTP) and RSS/Atom feed reader, text only.\n"
+"Settings in ~/.config/otternews/, cache in ~/.local/share/otternews/.\n"
+msgstr ""
+
+#: src/mainwin.c:264
+msgid "<b>RSS Feeds</b>"
+msgstr ""
+
+#: src/mainwin.c:384
+#, c-format
+msgid ""
+"<b>%s</b>\n"
+"Started by %s · %u message"
+msgid_plural ""
+"<b>%s</b>\n"
+"Started by %s · %u messages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/mainwin.c:388
+msgid "no replies"
+msgstr ""
+
+#: src/mainwin.c:389
+#, c-format
+msgid "%d reply"
+msgid_plural "%d replies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/mainwin.c:468
+#, c-format
+msgid "%u entry"
+msgid_plural "%u entries"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/mainwin.c:469
+#, c-format
+msgid "%u topic"
+msgid_plural "%u topics"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/mainwin.c:471
+#, c-format
+msgid "%u unread"
+msgstr ""
+
+#: src/mainwin.c:472
+#, c-format
+msgid "%u with new messages"
+msgstr ""
+
+#: src/mainwin.c:475
+msgid " shown"
+msgstr ""
+
+#: src/mainwin.c:482 src/mainwin.c:2050
+msgid "<b>Topics</b>"
+msgstr ""
+
+#: src/mainwin.c:628 src/mainwin.c:880
+msgid "Choose an entry from the list."
+msgstr ""
+
+#: src/mainwin.c:629
+msgid "Downloading the feed…"
+msgstr ""
+
+#: src/mainwin.c:633
+msgid ""
+"RSS and Atom feeds\n"
+"\n"
+"News from sites, blogs and forums that have a feed are read here just like "
+"the groups: each entry is a topic.\n"
+"\n"
+"To add one: right click on “RSS Feeds” → “Add Feed…” (the address of the "
+"feed or of the page that announces it will do). An OPML list can also be "
+"imported from the File menu."
+msgstr ""
+
+#: src/mainwin.c:644 src/mainwin.c:881
+msgid "Choose a topic from the list."
+msgstr ""
+
+#: src/mainwin.c:645
+msgid "Downloading the group's headers…"
+msgstr ""
+
+#: src/mainwin.c:653
+#, c-format
+msgid ""
+"%s\n"
+"\n"
+"Choose a group on the left, or subscribe to more with the “Groups” button."
+msgstr ""
+
+#: src/mainwin.c:688
+msgid "Password"
+msgstr ""
+
+#: src/mainwin.c:695
+#, c-format
+msgid ""
+"<b>Password of %s on %s</b>\n"
+"%s"
+msgstr ""
+
+#: src/mainwin.c:707
+msgid "_Remember the password"
+msgstr ""
+
+#: src/mainwin.c:733 src/sync.c:218
+msgid "The password is missing"
+msgstr ""
+
+#: src/mainwin.c:754 src/nntp.c:255
+#, c-format
+msgid "The certificate of %s is not trusted"
+msgstr ""
+
+#: src/mainwin.c:756
+#, c-format
+msgid ""
+"%s\n"
+"SHA-256 fingerprint:\n"
+"%s\n"
+"\n"
+"If the server is trustworthy (for example, a tilde server with a self-signed "
+"certificate) you can accept this particular certificate. If it changes, "
+"OtterNews will ask again."
+msgstr ""
+
+#: src/mainwin.c:762 src/serverdlg.c:219
+msgid "_Accept This Certificate"
+msgstr ""
+
+#: src/mainwin.c:773
+#, c-format
+msgid "%s: connection cancelled (untrusted certificate)"
+msgstr ""
+
+#: src/mainwin.c:808
+msgid "RSS Feeds"
+msgstr ""
+
+#: src/mainwin.c:815
+#, c-format
+msgid "%s: connected"
+msgstr ""
+
+#: src/mainwin.c:836
+#, c-format
+msgid "%s: port %d uses STARTTLS; the settings were corrected"
+msgstr ""
+
+#: src/mainwin.c:841
+#, c-format
+msgid "%s: list of %lld groups up to date"
+msgstr ""
+
+#: src/mainwin.c:882
+msgid "This feed has no entries."
+msgstr ""
+
+#: src/mainwin.c:883
+msgid "This group has no messages yet."
+msgstr ""
+
+#: src/mainwin.c:902
+#, c-format
+msgid "%s: up to date"
+msgstr ""
+
+#: src/mainwin.c:922
+msgid "Open"
+msgstr ""
+
+#: src/mainwin.c:922 src/mainwin.c:1960
+msgid "Reply"
+msgstr ""
+
+#: src/mainwin.c:926
+msgid "Open the entry in the browser (Ctrl+R)"
+msgstr ""
+
+#: src/mainwin.c:927 src/mainwin.c:1961
+msgid "Reply to the selected message, or to the last one of the topic (Ctrl+R)"
+msgstr ""
+
+#: src/mainwin.c:935
+msgid "There are no servers or feeds: add one in the Edit menu."
+msgstr ""
+
+#: src/mainwin.c:939
+msgid "Checking for new messages…"
+msgstr ""
+
+#: src/mainwin.c:964
+#, c-format
+msgid "Message posted to %s"
+msgstr ""
+
+#: src/mainwin.c:992
+msgid ""
+"This group is moderated: the message goes first to the moderator and appears "
+"once approved."
+msgstr ""
+
+#: src/mainwin.c:995
+msgid ""
+"The server marks this group as read only: it will most likely reject the "
+"message."
+msgstr ""
+
+#: src/mainwin.c:1040
+msgid ""
+"The author asked for replies by email (“Followup-To: poster”). OtterNews "
+"does not send email: if you post, the reply goes to the group."
+msgstr ""
+
+#: src/mainwin.c:1055
+msgid ""
+"The message has not finished downloading: the reply starts without a quote."
+msgstr ""
+
+#: src/mainwin.c:1084
+msgid "This entry has no link"
+msgstr ""
+
+#: src/mainwin.c:1088
+#, c-format
+msgid "Opening %s"
+msgstr ""
+
+#: src/mainwin.c:1090 src/threadview.c:661
+msgid "Could not open the browser"
+msgstr ""
+
+#: src/mainwin.c:1156
+#, c-format
+msgid "No topics with new messages left in %s"
+msgstr ""
+
+#: src/mainwin.c:1157
+msgid "this group"
+msgstr ""
+
+#: src/mainwin.c:1254
+msgid "otternews-backup-%Y-%m-%d.conf"
+msgstr ""
+
+#: src/mainwin.c:1258
+msgid "There is nothing to export yet"
+msgstr ""
+
+#: src/mainwin.c:1259
+msgid "First add a server or a feed."
+msgstr ""
+
+#: src/mainwin.c:1263
+msgid "Export Settings"
+msgstr ""
+
+#: src/mainwin.c:1271
+msgid "Include the _passwords (they stay in plain text inside the file)"
+msgstr ""
+
+#: src/mainwin.c:1282 src/mainwin.c:1347
+#, c-format
+msgid "%u server"
+msgid_plural "%u servers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/mainwin.c:1283 src/mainwin.c:1349
+#, c-format
+msgid "%u RSS feed"
+msgid_plural "%u RSS feeds"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/mainwin.c:1285
+#, c-format
+msgid ""
+"Saved %s with their identities, subscriptions and read marks, %s and the "
+"preferences, with the passwords.\n"
+"\n"
+"%s"
+msgstr ""
+
+#: src/mainwin.c:1287
+#, c-format
+msgid ""
+"Saved %s with their identities, subscriptions and read marks, %s and the "
+"preferences (without passwords).\n"
+"\n"
+"%s"
+msgstr ""
+
+#: src/mainwin.c:1289
+msgid "Settings exported"
+msgstr ""
+
+#: src/mainwin.c:1316
+msgid "Import Settings"
+msgstr ""
+
+#: src/mainwin.c:1322
+msgid "OtterNews backups (*.conf)"
+msgstr ""
+
+#: src/mainwin.c:1336
+msgid "Could not read the backup"
+msgstr ""
+
+#: src/mainwin.c:1343
+msgid "Import this backup?"
+msgstr ""
+
+#: src/mainwin.c:1345
+#, c-format
+msgid "Backup from %s"
+msgstr ""
+
+#: src/mainwin.c:1346
+msgid "Backup"
+msgstr ""
+
+#: src/mainwin.c:1352
+#, c-format
+msgid ""
+"%s with %s and %s, %s.\n"
+"\n"
+"Nothing is deleted: the servers you already have (same server, port and "
+"user) are updated, the others are added, and the subscriptions and read "
+"marks are merged with the ones you had."
+msgstr ""
+
+#: src/mainwin.c:1355
+msgid "with passwords"
+msgstr ""
+
+#: src/mainwin.c:1355
+msgid "without passwords"
+msgstr ""
+
+#: src/mainwin.c:1360
+msgid "Also use its _preferences (view, network, writing)"
+msgstr ""
+
+#: src/mainwin.c:1368
+msgid "_Import"
+msgstr ""
+
+#: src/mainwin.c:1380
+msgid "Could not import"
+msgstr ""
+
+#: src/mainwin.c:1391
+#, c-format
+msgid "Backup imported: new servers or feeds: %u; updated: %u"
+msgstr ""
+
+#: src/mainwin.c:1400
+msgid "Preferences"
+msgstr ""
+
+#: src/mainwin.c:1409
+msgid ""
+"Articles to download the first time\n"
+"a group is opened:"
+msgstr ""
+
+#: src/mainwin.c:1416
+msgid ""
+"Check for new messages every\n"
+"(minutes, 0 = only by hand):"
+msgstr ""
+
+#: src/mainwin.c:1423
+msgid ""
+"Delete from the cache the messages not\n"
+"opened for (days, 0 = never):"
+msgstr ""
+
+#: src/mainwin.c:1430
+msgid "_Wrap messages at 72 columns when posting"
+msgstr ""
+
+#: src/mainwin.c:1553
+msgid "License: GNU GPL version 3 or later"
+msgstr ""
+
+#: src/mainwin.c:1558
+msgid ""
+"Newsgroup reader (Usenet/NNTP), text only,\n"
+"with topics like in a forum."
+msgstr ""
+
+#: src/mainwin.c:1751 src/mainwin.c:1772
+msgid "_Refresh"
+msgstr ""
+
+#: src/mainwin.c:1752 src/mainwin.c:1775
+msgid "_Mark All as Read"
+msgstr ""
+
+#: src/mainwin.c:1754
+msgid "Open the _Site"
+msgstr ""
+
+#: src/mainwin.c:1755
+msgid "Re_name…"
+msgstr ""
+
+#: src/mainwin.c:1758
+msgid "_Remove the Feed"
+msgstr ""
+
+#: src/mainwin.c:1760
+msgid "_Add Feed…"
+msgstr ""
+
+#: src/mainwin.c:1761
+msgid "Refresh _All"
+msgstr ""
+
+#: src/mainwin.c:1764
+msgid "_Import OPML…"
+msgstr ""
+
+#: src/mainwin.c:1765
+msgid "_Export OPML…"
+msgstr ""
+
+#: src/mainwin.c:1774 src/mainwin.c:1867
+msgid "_New Topic…"
+msgstr ""
+
+#: src/mainwin.c:1778
+msgid "_Unsubscribe"
+msgstr ""
+
+#: src/mainwin.c:1780 src/mainwin.c:1898
+msgid "_Groups…"
+msgstr ""
+
+#: src/mainwin.c:1781
+msgid "_Edit Server…"
+msgstr ""
+
+#: src/mainwin.c:1804
+msgid "_Open in the Browser"
+msgstr ""
+
+#: src/mainwin.c:1806 src/mainwin.c:1869
+msgid "_Reply…"
+msgstr ""
+
+#: src/mainwin.c:1808
+msgid "Mark as _Read"
+msgstr ""
+
+#: src/mainwin.c:1810
+msgid "Mark as _Unread"
+msgstr ""
+
+#: src/mainwin.c:1864
+msgid "_Check for New Messages"
+msgstr ""
+
+#: src/mainwin.c:1872
+msgid "_Export Settings…"
+msgstr ""
+
+#: src/mainwin.c:1874
+msgid "_Import Settings…"
+msgstr ""
+
+#: src/mainwin.c:1876
+msgid "Import _Feeds (OPML)…"
+msgstr ""
+
+#: src/mainwin.c:1877
+msgid "Export F_eeds (OPML)…"
+msgstr ""
+
+#: src/mainwin.c:1879
+msgid "_Quit"
+msgstr ""
+
+#: src/mainwin.c:1881
+msgid "_File"
+msgstr ""
+
+#: src/mainwin.c:1884
+msgid "_Find Topics"
+msgstr ""
+
+#: src/mainwin.c:1886
+msgid "_Next Topic with New Messages"
+msgstr ""
+
+#: src/mainwin.c:1889
+msgid "Mark the Topic as _Read"
+msgstr ""
+
+#: src/mainwin.c:1892
+msgid "Mark the Topic as _Unread"
+msgstr ""
+
+#: src/mainwin.c:1895
+msgid "Mark the _Whole Group as Read"
+msgstr ""
+
+#: src/mainwin.c:1900
+msgid "S_ervers…"
+msgstr ""
+
+#: src/mainwin.c:1901
+msgid "_Add Server…"
+msgstr ""
+
+#: src/mainwin.c:1902
+msgid "Add RSS _Feed…"
+msgstr ""
+
+#: src/mainwin.c:1905
+msgid "_Preferences…"
+msgstr ""
+
+#: src/mainwin.c:1907
+msgid "_Edit"
+msgstr ""
+
+#: src/mainwin.c:1911
+msgid "Topic as _Conversation (by Date)"
+msgstr ""
+
+#: src/mainwin.c:1912
+msgid "Topic as Reply _Tree"
+msgstr ""
+
+#: src/mainwin.c:1920
+msgid "Change Topic _View"
+msgstr ""
+
+#: src/mainwin.c:1923
+msgid "Only Topics with _New Messages"
+msgstr ""
+
+#: src/mainwin.c:1925
+msgid "Unfold All _Quotes"
+msgstr ""
+
+#: src/mainwin.c:1926
+msgid "_Fixed-Width Text"
+msgstr ""
+
+#: src/mainwin.c:1927
+msgid "_View"
+msgstr ""
+
+#: src/mainwin.c:1930
+msgid "_About OtterNews"
+msgstr ""
+
+#: src/mainwin.c:1931
+msgid "_Help"
+msgstr ""
+
+#: src/mainwin.c:1953
+msgid "Refresh"
+msgstr ""
+
+#: src/mainwin.c:1954
+msgid "Check for new messages in the subscribed groups (F5)"
+msgstr ""
+
+#: src/mainwin.c:1958
+msgid "Start a new topic in the group (Ctrl+N)"
+msgstr ""
+
+#: src/mainwin.c:1964
+msgid "All Read"
+msgstr ""
+
+#: src/mainwin.c:1965
+msgid "Mark the whole group as read (Ctrl+Shift+M)"
+msgstr ""
+
+#: src/mainwin.c:1968
+msgid "Groups"
+msgstr ""
+
+#: src/mainwin.c:1969
+msgid "See the server's list of groups and subscribe (Ctrl+G)"
+msgstr ""
+
+#: src/mainwin.c:1971
+msgid "Servers"
+msgstr ""
+
+#: src/mainwin.c:1972
+msgid "Add, edit or remove news servers"
+msgstr ""
+
+#: src/mainwin.c:1973
+msgid "RSS Feed"
+msgstr ""
+
+#: src/mainwin.c:1974
+msgid "Add an RSS or Atom feed (Ctrl+L)"
+msgstr ""
+
+#: src/mainwin.c:2000
+msgid "Servers and groups"
+msgstr ""
+
+#: src/mainwin.c:2033
+msgid "Topic (by latest activity)"
+msgstr ""
+
+#: src/mainwin.c:2040
+msgid "New"
+msgstr ""
+
+#: src/mainwin.c:2063
+msgid "Clear the search"
+msgstr ""
+
+#: src/mainwin.c:2064
+msgid ""
+"Find topics (Ctrl+F). Case and accents do not matter. “Text” searches the "
+"messages already downloaded."
+msgstr ""
+
+#: src/mainwin.c:2072
+msgid "in the subject"
+msgstr ""
+
+#: src/mainwin.c:2073
+msgid "by author"
+msgstr ""
+
+#: src/mainwin.c:2074
+msgid "in the text"
+msgstr ""
+
+#: src/mainwin.c:2141
+msgid ""
+"Welcome to OtterNews.\n"
+"\n"
+"Choose a group on the left."
+msgstr ""
+
+#: src/mainwin.c:2142
+msgid "Ready."
+msgstr ""
+
+#: src/mainwin.c:2157
+msgid "There is no news server yet"
+msgstr ""
+
+#: src/mainwin.c:2159
+msgid ""
+"To start reading right away, without an account, there is the tilde.club "
+"server (news.tilde.club, with SSL/TLS), which shares the tilde.* groups with "
+"the rest of the tildeverse.\n"
+"\n"
+"You can also choose another known server (tilde.green, Eternal September) or "
+"enter the details of any other.\n"
+"\n"
+"To read only RSS or Atom feeds, choose “Later” and use the “RSS Feed” button."
+msgstr ""
+
+#: src/mainwin.c:2165
+msgid "_Later"
+msgstr ""
+
+#: src/mainwin.c:2166
+msgid "_Other Server…"
+msgstr ""
+
+#: src/mainwin.c:2167
+msgid "_Read tilde.club"
+msgstr ""
+
+#: src/mime.c:1140
+#, c-format
+msgid "[image: %s]"
+msgstr ""
+
+#: src/mime.c:1140
+msgid "[image]"
+msgstr ""
+
+#: src/mime.c:1198
+msgid ""
+"\n"
+"\n"
+"Links:"
+msgstr ""
+
+#: src/mime.c:1242 src/mime.c:1476
+#, c-format
+msgid "[Attachment not shown: %s (%s, %s)]\n"
+msgstr ""
+
+#: src/mime.c:1243
+msgid "unnamed"
+msgstr ""
+
+#: src/mime.c:1465 src/mime.c:1499
+#, c-format
+msgid "%s wrote:\n"
+msgstr ""
+
+#: src/mime.c:1499
+msgid "Someone"
+msgstr ""
+
+#: src/mime.c:1625 src/threader.c:293
+msgid "(no subject)"
+msgstr ""
+
+#: src/nntp.c:80
+#, c-format
+msgid "Invalid response from the server: %.80s"
+msgstr ""
+
+#: src/nntp.c:179
+#, c-format
+msgid "Issued to: %s\n"
+msgstr ""
+
+#: src/nntp.c:181
+#, c-format
+msgid "Issued by: %s\n"
+msgstr ""
+
+#: src/nntp.c:183
+msgid ""
+"• It was not signed by any authority the system trusts (self-signed?).\n"
+msgstr ""
+
+#: src/nntp.c:186
+msgid "• It does not match the server name.\n"
+msgstr ""
+
+#: src/nntp.c:188
+msgid "• It is not valid yet (wrong system time?).\n"
+msgstr ""
+
+#: src/nntp.c:190
+msgid "• It has expired.\n"
+msgstr ""
+
+#: src/nntp.c:192
+msgid "• It was revoked.\n"
+msgstr ""
+
+#: src/nntp.c:194
+msgid "• It uses an insecure algorithm.\n"
+msgstr ""
+
+#: src/nntp.c:245
+#, c-format
+msgid "TLS not available (is glib-networking missing?): %s"
+msgstr ""
+
+#: src/nntp.c:259
+msgid "TLS error: "
+msgstr ""
+
+#: src/nntp.c:382
+#, c-format
+msgid "The server is not answering: %d %s"
+msgstr ""
+
+#: src/nntp.c:424
+#, c-format
+msgid ""
+"TLS error on port %d: %s. Check that the port and the security match (563 = "
+"TLS, 119 = STARTTLS or unencrypted)."
+msgstr ""
+
+#: src/nntp.c:462
+#, c-format
+msgid ""
+"The server offers no encryption on port %d (neither direct TLS nor "
+"STARTTLS). Try TLS on port 563, or choose “unencrypted” if the server has no "
+"other option."
+msgstr ""
+
+#: src/nntp.c:472
+#, c-format
+msgid "The server rejected STARTTLS: %d %s"
+msgstr ""
+
+#: src/nntp.c:528
+#, c-format
+msgid "Wrong user name or password (%d %s)"
+msgstr ""
+
+#: src/nntp.c:531
+#, c-format
+msgid "The server requires encryption to log in (%d %s)"
+msgstr ""
+
+#: src/nntp.c:534
+#, c-format
+msgid "The server did not accept AUTHINFO: %d %s"
+msgstr ""
+
+#: src/nntp.c:630
+msgid "Could not request the list of groups"
+msgstr ""
+
+#: src/nntp.c:688
+#, c-format
+msgid "The group %s does not exist on the server"
+msgstr ""
+
+#: src/nntp.c:690
+msgid "Could not open the group"
+msgstr ""
+
+#: src/nntp.c:728
+msgid "Could not download the headers"
+msgstr ""
+
+#: src/nntp.c:755
+msgid "The article is no longer on the server"
+msgstr ""
+
+#: src/nntp.c:757
+msgid "Could not download the article"
+msgstr ""
+
+#: src/nntp.c:785
+#, c-format
+msgid "The server does not allow posting (%s)"
+msgstr ""
+
+#: src/nntp.c:787
+msgid "The server did not accept POST"
+msgstr ""
+
+#: src/nntp.c:818
+msgid "The server rejected the article"
+msgstr ""
+
+#: src/server.c:78
+msgid "unencrypted"
+msgstr ""
+
+#: src/server.c:85
+msgid "tilde.club — can be read without an account"
+msgstr ""
+
+#: src/server.c:87
+msgid ""
+"It can be read without an account. To post from outside tilde.club you need "
+"your tilde.club user name and password."
+msgstr ""
+
+#: src/server.c:89
+msgid "tilde.green — with a tilde.green account"
+msgstr ""
+
+#: src/server.c:91
+msgid ""
+"You need your tilde.green user name (without the domain) and your password: "
+"without logging in only a few groups are shown and you cannot post."
+msgstr ""
+
+#: src/server.c:94
+msgid "Eternal September — general Usenet, free registration"
+msgstr ""
+
+#: src/server.c:96
+msgid ""
+"General Usenet (comp.*, sci.*, …), text only. You need to register for free "
+"at eternal-september.org and use that user name and password."
+msgstr ""
+
+#: src/server.c:324
+#, c-format
+msgid "Error writing %s: %s"
+msgstr ""
+
+#: src/server.c:332
+#, c-format
+msgid "Could not replace %s: %s"
+msgstr ""
+
+#: src/server.c:355
+msgid ""
+" OtterNews servers. The passwords are NOT here:\n"
+" they are kept separately in the “passwords” file (permissions 0600)."
+msgstr ""
+
+#: src/server.c:358
+msgid ""
+" OtterNews passwords, in plain text: only your user\n"
+" should be able to read this file (permissions 0600). Do not share it."
+msgstr ""
+
+#: src/serverdlg.c:71
+msgid ""
+"<span foreground=\"#E63946\">Unencrypted, the user name and password travel "
+"in plain view of anyone on the network.</span>"
+msgstr ""
+
+#: src/serverdlg.c:76
+msgid ""
+"<span size=\"small\" foreground=\"#6B7385\">Unencrypted: fine for servers "
+"that do not ask for a password.</span>"
+msgstr ""
+
+#: src/serverdlg.c:211
+msgid "The server's certificate is not trusted"
+msgstr ""
+
+#: src/serverdlg.c:215
+#, c-format
+msgid ""
+"%s\n"
+"SHA-256 fingerprint:\n"
+"%s\n"
+"\n"
+"Trust this particular certificate?"
+msgstr ""
+
+#: src/serverdlg.c:239 src/serverdlg.c:421
+msgid "The server name is missing."
+msgstr ""
+
+#: src/serverdlg.c:244
+msgid "<i>Testing…</i>"
+msgstr ""
+
+#: src/serverdlg.c:291
+msgid "_Known server:"
+msgstr ""
+
+#: src/serverdlg.c:293
+msgid "Other (enter the details)"
+msgstr ""
+
+#: src/serverdlg.c:315 src/serverdlg.c:387
+msgid "_Name:"
+msgstr ""
+
+#: src/serverdlg.c:315
+msgid "How it appears in the list (optional)."
+msgstr ""
+
+#: src/serverdlg.c:319
+msgid "_Server:"
+msgstr ""
+
+#: src/serverdlg.c:319
+msgid "For example news.tilde.club or news.eternal-september.org"
+msgstr ""
+
+#: src/serverdlg.c:322
+msgid "SSL/TLS (recommended, port 563)"
+msgstr ""
+
+#: src/serverdlg.c:323
+msgid "STARTTLS (port 119)"
+msgstr ""
+
+#: src/serverdlg.c:324
+msgid "Unencrypted (port 119)"
+msgstr ""
+
+#: src/serverdlg.c:327
+msgid "S_ecurity:"
+msgstr ""
+
+#: src/serverdlg.c:332
+msgid "_Port:"
+msgstr ""
+
+#: src/serverdlg.c:335
+msgid "_User:"
+msgstr ""
+
+#: src/serverdlg.c:335
+msgid "Empty if the server does not ask you to log in."
+msgstr ""
+
+#: src/serverdlg.c:339
+msgid "Pass_word:"
+msgstr ""
+
+#: src/serverdlg.c:341
+msgid ""
+"_Remember the password (in ~/.config/otternews/passwords, permissions 0600)"
+msgstr ""
+
+#: src/serverdlg.c:349
+msgid "_Test Connection"
+msgstr ""
+
+#: src/serverdlg.c:365
+msgid "Server"
+msgstr ""
+
+#: src/serverdlg.c:377
+msgid ""
+"<span size=\"small\">This is how you sign what you post on this server. "
+"Note: the name and email are visible to everyone, and they are archived.</"
+"span>"
+msgstr ""
+
+#: src/serverdlg.c:390
+msgid "_Email:"
+msgstr ""
+
+#: src/serverdlg.c:391
+msgid "Needed to post. You can use an address just for Usenet."
+msgstr ""
+
+#: src/serverdlg.c:394
+msgid "_Organization:"
+msgstr ""
+
+#: src/serverdlg.c:394
+msgid "Optional, for example the name of your tilde."
+msgstr ""
+
+#: src/serverdlg.c:409
+msgid "Si_gnature:"
+msgstr ""
+
+#: src/serverdlg.c:409
+msgid ""
+"Goes at the end of each message, after “-- ”. Better not longer than 4 lines."
+msgstr ""
+
+#: src/serverdlg.c:411
+msgid "Identity"
+msgstr ""
+
+#: src/serverdlg.c:440
+msgid "Add News Server"
+msgstr ""
+
+#: src/serverdlg.c:456
+msgid "Edit Server"
+msgstr ""
+
+#: src/serverdlg.c:558
+#, c-format
+msgid "Remove the server “%s”?"
+msgstr ""
+
+#: src/serverdlg.c:560
+msgid ""
+"Its subscriptions, read marks and message cache are deleted too. This cannot "
+"be undone."
+msgstr ""
+
+#: src/serverdlg.c:585
+msgid "News Servers"
+msgstr ""
+
+#: src/sync.c:224
+#, c-format
+msgid "Connecting to %s…"
+msgstr ""
+
+#: src/sync.c:241 src/sync.c:757 src/sync.c:827
+msgid "Unknown error"
+msgstr ""
+
+#: src/sync.c:275
+msgid "Downloading the list of groups…"
+msgstr ""
+
+#: src/sync.c:279
+#, c-format
+msgid "Downloading the descriptions of %u groups…"
+msgstr ""
+
+#: src/sync.c:336
+#, c-format
+msgid "%s: headers %lld of %lld…"
+msgstr ""
+
+#: src/sync.c:434
+#, c-format
+msgid "Updating “%s”…"
+msgstr ""
+
+#: src/sync.c:459
+msgid "The entry is no longer in the cache"
+msgstr ""
+
+#: src/sync.c:526
+msgid "Could not connect to the server"
+msgstr ""
+
+#: src/sync.c:527
+msgid "Connection error"
+msgstr ""
+
+#: src/sync.c:763
+#, c-format
+msgid "Connected (%s). %s"
+msgstr ""
+
+#: src/sync.c:765
+msgid "Posting is allowed."
+msgstr ""
+
+#: src/sync.c:766
+msgid "Read only."
+msgstr ""
+
+#: src/sync.c:768
+msgid " Logged in."
+msgstr ""
+
+#: src/sync.c:773
+#, c-format
+msgid ""
+"\n"
+"Capabilities: %s"
+msgstr ""
+
+#: src/threadview.c:65
+msgid "today %H:%M"
+msgstr ""
+
+#: src/threadview.c:67
+msgid "yesterday %H:%M"
+msgstr ""
+
+#: src/threadview.c:356
+msgid "▾ fold the quote\n"
+msgstr ""
+
+#: src/threadview.c:357
+#, c-format
+msgid "▸ %d more lines of quote\n"
+msgstr ""
+
+#: src/threadview.c:427
+msgid "● new  "
+msgstr ""
+
+#: src/threadview.c:435
+#, c-format
+msgid "   · replies to %s"
+msgstr ""
+
+#: src/threadview.c:444
+msgid "↗ Open"
+msgstr ""
+
+#: src/threadview.c:448
+msgid "↩ Reply"
+msgstr ""
+
+#: src/threadview.c:471
+#, c-format
+msgid "Could not download the message: %s\n"
+msgstr ""
+
+#: src/threadview.c:475
+msgid "Downloading the message…\n"
+msgstr ""
+
+#: src/threadview.c:544
+#, c-format
+msgid "Feed %s\n"
+msgstr ""
+
+#: src/threadview.c:548
+msgid "tree view"
+msgstr ""
+
+#: src/threadview.c:548
+msgid "conversation by date"
+msgstr ""

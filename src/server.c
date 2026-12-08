@@ -13,6 +13,7 @@
 #include <unistd.h>
 #include <glib/gstdio.h>
 #include "server.h"
+#include "i18n.h"
 
 static GPtrArray *servers;
 
@@ -74,25 +75,27 @@ server_default_port(ServerSecurity sec)
 const char *
 server_security_name(ServerSecurity sec)
 {
-    return sec == SEC_TLS ? "SSL/TLS" : sec == SEC_STARTTLS ? "STARTTLS" : "sin cifrar";
+    return sec == SEC_TLS ? "SSL/TLS" : sec == SEC_STARTTLS ? "STARTTLS" : _("unencrypted");
 }
 
 /* Datos de las wikis de cada servidor (diciembre de 2026). Todos con TLS
  * directo en el 563: el certificado se verifica con las autoridades del
  * sistema y se manda el nombre del servidor (SNI, RFC 8143). */
 static const ServerPreset presets[] = {
-    { "tilde.club — se puede leer sin cuenta", "tilde.club", "news.tilde.club",
+    { N_("tilde.club — can be read without an account"), "tilde.club", "news.tilde.club",
       SEC_TLS, 563, TRUE,
-      "Se puede leer sin cuenta. Para publicar desde afuera de tilde.club hace falta tu "
-      "usuario y contraseña de tilde.club." },
-    { "tilde.green — con cuenta de tilde.green", "tilde.green", "news.tilde.green",
+      N_("It can be read without an account. To post from outside "
+         "tilde.club you need your tilde.club user name and password.") },
+    { N_("tilde.green — with a tilde.green account"), "tilde.green", "news.tilde.green",
       SEC_TLS, 563, FALSE,
-      "Hace falta tu usuario de tilde.green (sin el dominio) y tu contraseña: sin iniciar "
-      "sesión solo se ven unos pocos grupos y no se puede publicar." },
-    { "Eternal September — Usenet general, registro gratis", "Eternal September",
+      N_("You need your tilde.green user name (without the domain) and "
+         "your password: without logging in only a few groups are shown "
+         "and you cannot post.") },
+    { N_("Eternal September — general Usenet, free registration"), "Eternal September",
       "news.eternal-september.org", SEC_TLS, 563, FALSE,
-      "Usenet general (comp.*, sci.*, …), solo texto. Hace falta registrarse gratis en "
-      "eternal-september.org y usar ese usuario y contraseña." },
+      N_("General Usenet (comp.*, sci.*, …), text only. You need to "
+         "register for free at eternal-september.org and use that user "
+         "name and password.") },
 };
 
 const ServerPreset *
@@ -312,13 +315,13 @@ otter_write_private(const char *path, const char *data, GError **err)
 
     if (fd < 0) {
         g_set_error(err, G_FILE_ERROR, g_file_error_from_errno(errno),
-                    "No se pudo escribir %s: %s", tmp, g_strerror(errno));
+                    _("Could not write %s: %s"), tmp, g_strerror(errno));
         goto out;
     }
     g_chmod(tmp, 0600);   /* por si ya existía con otros permisos */
     if (write(fd, data, len) != (gssize) len || fsync(fd) != 0) {
         g_set_error(err, G_FILE_ERROR, g_file_error_from_errno(errno),
-                    "Error al escribir %s: %s", tmp, g_strerror(errno));
+                    _("Error writing %s: %s"), tmp, g_strerror(errno));
         close(fd);
         g_unlink(tmp);
         goto out;
@@ -326,7 +329,7 @@ otter_write_private(const char *path, const char *data, GError **err)
     close(fd);
     if (g_rename(tmp, path) != 0) {
         g_set_error(err, G_FILE_ERROR, g_file_error_from_errno(errno),
-                    "No se pudo reemplazar %s: %s", path, g_strerror(errno));
+                    _("Could not replace %s: %s"), path, g_strerror(errno));
         g_unlink(tmp);
         goto out;
     }
@@ -349,11 +352,11 @@ servers_save(GError **err)
 
     g_mkdir_with_parents(dir, 0700);
     g_key_file_set_comment(kf, NULL, NULL,
-        " Servidores de OtterNews. Las contraseñas NO están acá:\n"
-        " se guardan aparte en el archivo «passwords» (permisos 0600).", NULL);
+        _(" OtterNews servers. The passwords are NOT here:\n they are kept "
+          "separately in the “passwords” file (permissions 0600)."), NULL);
     g_key_file_set_comment(pw, NULL, NULL,
-        " Contraseñas de OtterNews, en texto plano: este archivo solo\n"
-        " debe poder leerlo tu usuario (permisos 0600). No lo compartas.", NULL);
+        _(" OtterNews passwords, in plain text: only your user\n should be "
+          "able to read this file (permissions 0600). Do not share it."), NULL);
 
     for (i = 0; i < arr->len; i++) {
         Server     *s = arr->pdata[i];

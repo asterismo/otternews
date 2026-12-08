@@ -4,3 +4,4 @@ tests/test-core
 tests/fake-nntpd
 *.tar.gz
 tests/fake-cert.pem
+locale/

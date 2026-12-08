@@ -8,6 +8,7 @@
 #include "feed.h"
 #include "sync.h"
 #include "otternews.h"
+#include "i18n.h"
 
 static void
 message(GtkWindow *parent, GtkMessageType type, const char *primary, const char *secondary)
@@ -57,11 +58,13 @@ on_probe_done(const SyncFeedTestResult *r, gpointer data)
         gtk_widget_set_sensitive(a->find, TRUE);
         gtk_widget_set_sensitive(a->entry, TRUE);
         if (r->ok) {
+            char *n = g_strdup_printf(ngettext("%u entry now", "%u entries now", r->items),
+                                      r->items);
             char *t = g_markup_printf_escaped(
                 "<span foreground=\"#2E7D32\">✔</span> <b>%s</b>\n"
-                "<small>%s · %u entrada%s ahora</small>",
-                r->title && *r->title ? r->title : "(sin título)", r->url,
-                r->items, r->items == 1 ? "" : "s");
+                "<small>%s · %s</small>",
+                r->title && *r->title ? r->title : _("(untitled)"), r->url, n);
+            g_free(n);
             set_result(a, t);
             g_free(t);
             g_free(a->url); g_free(a->title); g_free(a->site);
@@ -93,7 +96,7 @@ on_find(GtkWidget *w, AddDlg *a)
     gtk_widget_set_sensitive(a->find, FALSE);
     gtk_widget_set_sensitive(a->entry, FALSE);
     gtk_widget_set_sensitive(a->ok, FALSE);
-    set_result(a, "<i>Buscando el canal…</i>");
+    set_result(a, _("<i>Looking for the feed…</i>"));
     a->refs++;
     sync_test_feed(u, on_probe_done, a);
 }
@@ -115,7 +118,7 @@ feeddlg_add(GtkWindow *parent)
 
     a->refs = 1;
     a->alive = TRUE;
-    a->dlg = gtk_dialog_new_with_buttons("Agregar un canal RSS", parent,
+    a->dlg = gtk_dialog_new_with_buttons(_("Add an RSS Feed"), parent,
                                          GTK_DIALOG_MODAL | GTK_DIALOG_NO_SEPARATOR,
                                          GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, NULL);
     a->ok = gtk_dialog_add_button(GTK_DIALOG(a->dlg), GTK_STOCK_ADD, GTK_RESPONSE_ACCEPT);
@@ -125,8 +128,9 @@ feeddlg_add(GtkWindow *parent)
     gtk_container_set_border_width(GTK_CONTAINER(box), 10);
     gtk_box_pack_start(GTK_BOX(GTK_DIALOG(a->dlg)->vbox), box, TRUE, TRUE, 0);
 
-    lbl = gtk_label_new("Escribí la dirección del canal (RSS o Atom), o la de la página "
-                        "del sitio: si la página anuncia un canal, OtterNews lo encuentra.");
+    lbl = gtk_label_new(_("Enter the address of the feed (RSS or Atom), or "
+                          "that of the site's page: if the page announces "
+                          "a feed, OtterNews finds it."));
     gtk_label_set_line_wrap(GTK_LABEL(lbl), TRUE);
     gtk_misc_set_alignment(GTK_MISC(lbl), 0, 0.5);
     gtk_box_pack_start(GTK_BOX(box), lbl, FALSE, FALSE, 0);
@@ -137,7 +141,7 @@ feeddlg_add(GtkWindow *parent)
     g_signal_connect(a->entry, "activate", G_CALLBACK(on_find), a);
     g_signal_connect(a->entry, "changed", G_CALLBACK(on_entry_changed), a);
     gtk_box_pack_start(GTK_BOX(row), a->entry, TRUE, TRUE, 0);
-    a->find = gtk_button_new_with_mnemonic("_Buscar");
+    a->find = gtk_button_new_with_mnemonic(_("_Find"));
     gtk_button_set_image(GTK_BUTTON(a->find),
                          gtk_image_new_from_stock(GTK_STOCK_FIND, GTK_ICON_SIZE_BUTTON));
     g_signal_connect(a->find, "clicked", G_CALLBACK(on_find), a);
@@ -168,8 +172,10 @@ feeddlg_add(GtkWindow *parent)
         if (r != GTK_RESPONSE_ACCEPT || !a->url)
             break;
         if (feeds_find_url(a->url)) {
-            set_result(a, "<span foreground=\"" OTTER_RED "\">✘</span> Ese canal ya está "
-                          "en la lista.");
+            char *t = g_markup_printf_escaped("<span foreground=\"" OTTER_RED "\">✘</span> %s",
+                                              _("That feed is already in the list."));
+            set_result(a, t);
+            g_free(t);
             gtk_widget_set_sensitive(a->ok, FALSE);
             continue;
         }
@@ -193,7 +199,7 @@ feeddlg_rename(GtkWindow *parent, FeedConf *f)
     GtkWidget *d, *box, *lbl, *entry;
     gboolean   ok = FALSE;
 
-    d = gtk_dialog_new_with_buttons("Cambiar el nombre del canal", parent,
+    d = gtk_dialog_new_with_buttons(_("Rename the Feed"), parent,
                                     GTK_DIALOG_MODAL | GTK_DIALOG_NO_SEPARATOR,
                                     GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
                                     GTK_STOCK_OK, GTK_RESPONSE_ACCEPT, NULL);
@@ -201,7 +207,7 @@ feeddlg_rename(GtkWindow *parent, FeedConf *f)
     box = gtk_vbox_new(FALSE, 6);
     gtk_container_set_border_width(GTK_CONTAINER(box), 10);
     gtk_box_pack_start(GTK_BOX(GTK_DIALOG(d)->vbox), box, TRUE, TRUE, 0);
-    lbl = gtk_label_new("Nombre (vacío = el que dice el canal):");
+    lbl = gtk_label_new(_("Name (empty = the one the feed gives):"));
     gtk_misc_set_alignment(GTK_MISC(lbl), 0, 0.5);
     gtk_box_pack_start(GTK_BOX(box), lbl, FALSE, FALSE, 0);
     entry = gtk_entry_new();
@@ -232,11 +238,11 @@ gboolean
 feeddlg_confirm_remove(GtkWindow *parent, FeedConf *f)
 {
     GtkWidget *d = gtk_message_dialog_new(parent, GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION,
-                                          GTK_BUTTONS_NONE, "¿Quitar el canal «%s»?",
+                                          GTK_BUTTONS_NONE, _("Remove the feed “%s”?"),
                                           f->title);
     int r;
     gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
-        "Se borran también sus entradas guardadas.\n\n%s", f->url);
+        _("Its saved entries are deleted too.\n\n%s"), f->url);
     gtk_dialog_add_buttons(GTK_DIALOG(d), GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
                            GTK_STOCK_REMOVE, GTK_RESPONSE_ACCEPT, NULL);
     r = gtk_dialog_run(GTK_DIALOG(d));
@@ -260,19 +266,19 @@ feeddlg_import_opml(GtkWindow *parent)
     int            added = 0, dup = 0;
     guint          i;
 
-    fc = gtk_file_chooser_dialog_new("Importar canales (OPML)", parent,
+    fc = gtk_file_chooser_dialog_new(_("Import Feeds (OPML)"), parent,
                                      GTK_FILE_CHOOSER_ACTION_OPEN,
                                      GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
                                      GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(fc), g_get_home_dir());
     flt = gtk_file_filter_new();
-    gtk_file_filter_set_name(flt, "Listas de canales (*.opml, *.xml)");
+    gtk_file_filter_set_name(flt, _("Feed lists (*.opml, *.xml)"));
     gtk_file_filter_add_pattern(flt, "*.opml");
     gtk_file_filter_add_pattern(flt, "*.OPML");
     gtk_file_filter_add_pattern(flt, "*.xml");
     gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(fc), flt);
     flt = gtk_file_filter_new();
-    gtk_file_filter_set_name(flt, "Todos los archivos");
+    gtk_file_filter_set_name(flt, _("All files"));
     gtk_file_filter_add_pattern(flt, "*");
     gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(fc), flt);
     if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT)
@@ -282,7 +288,7 @@ feeddlg_import_opml(GtkWindow *parent)
         return -1;
     if (!g_file_get_contents(path, &data, &len, &err) ||
         !(list = opml_parse(data, len, &err))) {
-        message(parent, GTK_MESSAGE_ERROR, "No se pudo leer la lista de canales",
+        message(parent, GTK_MESSAGE_ERROR, _("Could not read the feed list"),
                 err ? err->message : NULL);
         g_clear_error(&err);
         g_free(data);
@@ -301,11 +307,11 @@ feeddlg_import_opml(GtkWindow *parent)
     feeds_save(NULL);
     {
         GString *t = g_string_new(NULL);
-        g_string_printf(t, "%d canal%s nuevo%s", added, added == 1 ? "" : "es",
-                        added == 1 ? "" : "s");
+        g_string_printf(t, ngettext("%d new feed", "%d new feeds", added), added);
         if (dup)
-            g_string_append_printf(t, "; %d ya estaba%s en la lista", dup, dup == 1 ? "" : "n");
-        message(parent, GTK_MESSAGE_INFO, "Canales importados", t->str);
+            g_string_append_printf(t, ngettext("; %d was already in the list",
+                                               "; %d were already in the list", dup), dup);
+        message(parent, GTK_MESSAGE_INFO, _("Feeds imported"), t->str);
         g_string_free(t, TRUE);
     }
     g_ptr_array_free(list, TRUE);
@@ -324,10 +330,10 @@ feeddlg_export_opml(GtkWindow *parent)
     guint      i;
 
     if (!fa->len) {
-        message(parent, GTK_MESSAGE_INFO, "No hay canales para exportar", NULL);
+        message(parent, GTK_MESSAGE_INFO, _("There are no feeds to export"), NULL);
         return;
     }
-    fc = gtk_file_chooser_dialog_new("Exportar canales (OPML)", parent,
+    fc = gtk_file_chooser_dialog_new(_("Export Feeds (OPML)"), parent,
                                      GTK_FILE_CHOOSER_ACTION_SAVE,
                                      GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
                                      GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
@@ -348,9 +354,9 @@ feeddlg_export_opml(GtkWindow *parent)
         e->site = g_strdup(f->site);
         g_ptr_array_add(list, e);
     }
-    xml = opml_write(list, "Canales de OtterNews");
+    xml = opml_write(list, _("OtterNews feeds"));
     if (!g_file_set_contents(path, xml, -1, &err)) {
-        message(parent, GTK_MESSAGE_ERROR, "No se pudo exportar", err->message);
+        message(parent, GTK_MESSAGE_ERROR, _("Could not export"), err->message);
         g_error_free(err);
     }
     g_free(xml);

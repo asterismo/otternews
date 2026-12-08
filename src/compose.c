@@ -14,6 +14,7 @@
 #include "sync.h"
 #include "prefs.h"
 #include "icons.h"
+#include "i18n.h"
 
 typedef struct {
     Server          *s;
@@ -69,7 +70,7 @@ has_own_text(const char *body)
     int      i;
     for (i = 0; l[i] && !own; i++) {
         char *t = g_strstrip(g_strdup(l[i]));
-        if (*t && t[0] != '>' && !g_str_has_suffix(t, "escribió:"))
+        if (*t && t[0] != '>' && !mime_is_attribution(t))
             own = TRUE;
         g_free(t);
     }
@@ -98,34 +99,34 @@ on_send(GtkWidget *w, Compose *c)
     Identity id;
 
     if (!c->s->email || !strchr(c->s->email, '@')) {
-        error_box(c, "Falta tu dirección de correo",
-                  "Usenet exige un remitente con correo. Completalo en Editar → Servidores → "
-                  "Editar → Identidad.");
+        error_box(c, _("Your email address is missing"),
+                  _("Usenet requires a sender with an email address. Fill "
+                    "it in at Edit → Servers → Edit → Identity."));
         goto out;
     }
     if (!*groups) {
-        error_box(c, "Falta el grupo", "Escribí al menos un grupo en «Grupos».");
+        error_box(c, _("The group is missing"), _("Enter at least one group in “Groups”."));
         gtk_widget_grab_focus(c->groups);
         goto out;
     }
     if (!*subject) {
-        error_box(c, "Falta el asunto", NULL);
+        error_box(c, _("The subject is missing"), NULL);
         gtk_widget_grab_focus(c->subject);
         goto out;
     }
     if (!has_own_text(body)) {
-        error_box(c, "El mensaje está vacío",
-                  c->refs ? "La respuesta tiene solo la cita: escribí algo propio." : NULL);
+        error_box(c, _("The message is empty"),
+                  c->refs ? _("The reply only has the quote: write something of your own.") : NULL);
         gtk_widget_grab_focus(c->body);
         goto out;
     }
     if (strchr(groups, ',') && !*fu &&
-        !confirm(c, "¿Publicar en varios grupos a la vez?",
-                 "Las respuestas van a ir a todos. Si querés juntarlas en uno, poné ese grupo "
-                 "en «Seguimiento» (Followup-To).", "_Publicar igual"))
+        !confirm(c, _("Post to several groups at once?"),
+                 _("The replies will go to all of them. To gather them in "
+                   "one, put that group in “Follow-up” (Followup-To)."), _("_Post Anyway")))
         goto out;
     if (!sync_running(c->s->id)) {
-        error_box(c, "El servidor no está conectado", "Probá de nuevo en un momento.");
+        error_box(c, _("The server is not connected"), _("Try again in a moment."));
         goto out;
     }
 
@@ -139,7 +140,7 @@ on_send(GtkWidget *w, Compose *c)
     id.organization = c->s->organization;
     id.signature = c->s->signature;
     raw = mime_build_post(&id, groups, fu, subject, body, c->refs);
-    set_busy(c, TRUE, "Publicando…");
+    set_busy(c, TRUE, _("Posting…"));
     c->tag = sync_post(c->s->id, raw);
     g_free(raw);
 out:
@@ -164,7 +165,7 @@ on_sync_event(const SyncEvent *ev, gpointer data)
         gtk_widget_destroy(c->win);
     } else {
         set_busy(c, FALSE, NULL);
-        error_box(c, "El servidor no aceptó el mensaje", ev->text);
+        error_box(c, _("The server did not accept the message"), ev->text);
     }
 }
 
@@ -175,10 +176,14 @@ on_delete(GtkWidget *w, GdkEvent *ev, Compose *c)
     gboolean touched = g_strcmp0(body, c->initial) != 0;
     g_free(body);
     if (c->tag)
-        return !confirm(c, "Todavía se está publicando", "Si cerrás ahora no vas a saber si "
-                        "el servidor lo aceptó.", "_Cerrar igual");
+        return !confirm(c, _("Still posting"), _("If you close "
+                                                           "now you will "
+                                                           "not know "
+                                                           "whether the "
+                                                           "server "
+                                                           "accepted it."), _("_Close Anyway"));
     if (touched)
-        return !confirm(c, "¿Descartar el mensaje?", NULL, "_Descartar");
+        return !confirm(c, _("Discard the message?"), NULL, _("_Discard"));
     return FALSE;
 }
 
@@ -234,7 +239,7 @@ compose_open(GtkWindow *parent, const Server *s, const ComposeInit *init,
     c->data = data;
 
     c->win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    title = g_strdup_printf("%s — OtterNews", init->subject ? init->subject : "Nuevo tema");
+    title = g_strdup_printf(_("%s — OtterNews"), init->subject ? init->subject : _("New Topic"));
     gtk_window_set_title(GTK_WINDOW(c->win), title);
     g_free(title);
     gtk_window_set_transient_for(GTK_WINDOW(c->win), parent);
@@ -263,7 +268,7 @@ compose_open(GtkWindow *parent, const Server *s, const ComposeInit *init,
     gtk_table_set_col_spacings(GTK_TABLE(t), 8);
     {
         const char *name = s->fullname && *s->fullname ? s->fullname : NULL;
-        const char *mail = s->email && *s->email ? s->email : "(falta el correo)";
+        const char *mail = s->email && *s->email ? s->email : _("(email missing)");
         from = name ? g_strdup_printf("%s <%s>  ·  %s", name, mail, server_label(s))
                     : g_strdup_printf("%s  ·  %s", mail, server_label(s));
         l = gtk_label_new(from);
@@ -271,14 +276,15 @@ compose_open(GtkWindow *parent, const Server *s, const ComposeInit *init,
         g_free(from);
         field(t, 0, "De:", l);
     }
-    c->groups = field(t, 1, "_Grupos:", gtk_entry_new());
+    c->groups = field(t, 1, _("_Groups:"), gtk_entry_new());
     gtk_entry_set_text(GTK_ENTRY(c->groups), init->newsgroups ? init->newsgroups : "");
-    gtk_widget_set_tooltip_text(c->groups, "Separados por comas. Mejor uno solo.");
-    c->followup = field(t, 2, "Se_guimiento:", gtk_entry_new());
+    gtk_widget_set_tooltip_text(c->groups, _("Separated by commas. Better just one."));
+    c->followup = field(t, 2, _("_Follow-up:"), gtk_entry_new());
     gtk_entry_set_text(GTK_ENTRY(c->followup), init->followup_to ? init->followup_to : "");
-    gtk_widget_set_tooltip_text(c->followup, "Followup-To: a qué grupo van las respuestas. "
-                                "Vacío: a los mismos grupos.");
-    c->subject = field(t, 3, "_Asunto:", gtk_entry_new());
+    gtk_widget_set_tooltip_text(c->followup, _("Followup-To: which group "
+                                               "the replies go to. Empty: "
+                                               "the same groups."));
+    c->subject = field(t, 3, _("_Subject:"), gtk_entry_new());
     gtk_entry_set_text(GTK_ENTRY(c->subject), init->subject ? init->subject : "");
     gtk_box_pack_start(GTK_BOX(vb), t, FALSE, FALSE, 0);
 
@@ -303,8 +309,10 @@ compose_open(GtkWindow *parent, const Server *s, const ComposeInit *init,
     gtk_box_pack_start(GTK_BOX(vb), sw, TRUE, TRUE, 0);
 
     if (s->signature && *s->signature) {
-        char *sig = g_markup_printf_escaped("<span size=\"small\" foreground=\"#8D99AE\">"
-                                            "Se agrega la firma:\n-- \n%s</span>", s->signature);
+        char *sig = g_markup_printf_escaped(_("<span size=\"small\" "
+                                              "foreground=\"#8D99AE\">The "
+                                              "signature is added:\n-- "
+                                              "\n%s</span>"), s->signature);
         l = gtk_label_new(NULL);
         gtk_label_set_markup(GTK_LABEL(l), sig);
         gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
@@ -313,10 +321,11 @@ compose_open(GtkWindow *parent, const Server *s, const ComposeInit *init,
     }
 
     hb = gtk_hbox_new(FALSE, 8);
-    c->wrap = gtk_check_button_new_with_mnemonic("A_justar las líneas a 72 columnas");
+    c->wrap = gtk_check_button_new_with_mnemonic(_("_Wrap lines at 72 columns"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(c->wrap), prefs.wrap_compose);
-    gtk_widget_set_tooltip_text(c->wrap, "Al publicar, corta los párrafos largos. Las citas "
-                                "y la firma no se tocan.");
+    gtk_widget_set_tooltip_text(c->wrap, _("When posting, breaks long "
+                                           "paragraphs. Quotes and the "
+                                           "signature are not touched."));
     g_signal_connect(c->wrap, "toggled", G_CALLBACK(on_wrap), c);
     gtk_box_pack_start(GTK_BOX(hb), c->wrap, FALSE, FALSE, 0);
     c->status = gtk_label_new(NULL);
@@ -325,12 +334,12 @@ compose_open(GtkWindow *parent, const Server *s, const ComposeInit *init,
     b = gtk_button_new_from_stock(GTK_STOCK_CANCEL);
     g_signal_connect(b, "clicked", G_CALLBACK(on_cancel), c);
     gtk_box_pack_start(GTK_BOX(hb), b, FALSE, FALSE, 0);
-    c->send = gtk_button_new_with_mnemonic("_Publicar");
+    c->send = gtk_button_new_with_mnemonic(_("_Post"));
     gtk_button_set_image(GTK_BUTTON(c->send),
                          gtk_image_new_from_stock(init->refs ? OTTER_STOCK_REPLY
                                                              : OTTER_STOCK_NEW_TOPIC,
                                                   GTK_ICON_SIZE_BUTTON));
-    gtk_widget_set_tooltip_text(c->send, "Publicar en el grupo (Ctrl+Enter)");
+    gtk_widget_set_tooltip_text(c->send, _("Post to the group (Ctrl+Enter)"));
     gtk_widget_add_accelerator(c->send, "clicked", accel, GDK_KEY_Return, GDK_CONTROL_MASK,
                                GTK_ACCEL_VISIBLE);
     g_signal_connect(c->send, "clicked", G_CALLBACK(on_send), c);

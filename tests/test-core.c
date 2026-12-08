@@ -226,7 +226,7 @@ test_post(void)
     g_free(raw);
 
     raw = mime_quote_reply("Ana", "\nhola\n> viejo\n\nchau\n-- \nfirma\n");
-    g_assert_cmpstr(raw, ==, "Ana escribió:\n> hola\n>> viejo\n>\n> chau\n\n");
+    g_assert_cmpstr(raw, ==, "Ana wrote:\n> hola\n>> viejo\n>\n> chau\n\n");
     g_free(raw);
 
     raw = mime_wrap_text("uno dos tres cuatro cinco\n> cita larga que no se toca nunca", 10);
@@ -419,8 +419,8 @@ test_html(void)
     g_assert_cmpstr(t, ==,
         "Hola mundo, con un enlace[1] y https://x.org.\n\n"
         "> cita uno\n\n> cita dos\n\n"
-        "• uno\n• dos\n\n[imagen: Júpiter][2]\n\n  a\n   b\n\n¿fin?\n\n"
-        "Enlaces:\n[1] https://blog.test/nota\n[2] https://blog.test/2026/f.png");
+        "• uno\n• dos\n\n[image: Júpiter][2]\n\n  a\n   b\n\n¿fin?\n\n"
+        "Links:\n[1] https://blog.test/nota\n[2] https://blog.test/2026/f.png");
     g_free(t);
     t = mime_html_to_text("a<br>b<br><br><br>c &amp; <x", NULL);
     g_assert_cmpstr(t, ==, "a\nb\n\nc & <x");

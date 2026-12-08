@@ -7,6 +7,7 @@
 #include <string.h>
 #include "nntp.h"
 #include "mime.h"
+#include "i18n.h"
 
 #define IO_TIMEOUT 30   /* segundos */
 
@@ -41,7 +42,11 @@ read_line(NntpConn *c, gsize *len, GError **err)
     char  *line = g_data_input_stream_read_line(c->in, &n, c->cancel, err);
     if (!line) {
         if (err && !*err)
-            g_set_error(err, NNTP_ERROR, NNTP_ERROR_PROTOCOL, "El servidor cerró la conexión");
+            g_set_error(err, NNTP_ERROR, NNTP_ERROR_PROTOCOL, _("The "
+                                                                "server "
+                                                                "closed "
+                                                                "the "
+                                                                "connection"));
         return NULL;
     }
     if (n && line[n - 1] == '\r')
@@ -72,7 +77,7 @@ read_status(NntpConn *c, int *code, char **text, GError **err)
     if (strlen(l) < 3 || !g_ascii_isdigit(l[0]) || !g_ascii_isdigit(l[1]) ||
         !g_ascii_isdigit(l[2])) {
         g_set_error(err, NNTP_ERROR, NNTP_ERROR_PROTOCOL,
-                    "Respuesta inválida del servidor: %.80s", l);
+                    _("Invalid response from the server: %.80s"), l);
         g_free(l);
         return FALSE;
     }
@@ -171,22 +176,22 @@ cert_describe(GTlsCertificate *cert, GTlsCertificateFlags errors)
     if (g_object_class_find_property(G_OBJECT_GET_CLASS(cert), "subject-name"))
         g_object_get(cert, "subject-name", &subject, "issuer-name", &issuer, NULL);
     if (subject)
-        g_string_append_printf(s, "Emitido para: %s\n", subject);
+        g_string_append_printf(s, _("Issued to: %s\n"), subject);
     if (issuer)
-        g_string_append_printf(s, "Emitido por: %s\n", issuer);
+        g_string_append_printf(s, _("Issued by: %s\n"), issuer);
     if (errors & G_TLS_CERTIFICATE_UNKNOWN_CA)
-        g_string_append(s, "• No lo firmó ninguna autoridad en la que confíe el sistema "
-                           "(¿autofirmado?).\n");
+        g_string_append(s, _("• It was not signed by any authority the "
+                             "system trusts (self-signed?).\n"));
     if (errors & G_TLS_CERTIFICATE_BAD_IDENTITY)
-        g_string_append(s, "• No corresponde al nombre del servidor.\n");
+        g_string_append(s, _("• It does not match the server name.\n"));
     if (errors & G_TLS_CERTIFICATE_NOT_ACTIVATED)
-        g_string_append(s, "• Todavía no es válido (¿hora del sistema mal?).\n");
+        g_string_append(s, _("• It is not valid yet (wrong system time?).\n"));
     if (errors & G_TLS_CERTIFICATE_EXPIRED)
-        g_string_append(s, "• Está vencido.\n");
+        g_string_append(s, _("• It has expired.\n"));
     if (errors & G_TLS_CERTIFICATE_REVOKED)
-        g_string_append(s, "• Fue revocado.\n");
+        g_string_append(s, _("• It was revoked.\n"));
     if (errors & G_TLS_CERTIFICATE_INSECURE)
-        g_string_append(s, "• Usa un algoritmo inseguro.\n");
+        g_string_append(s, _("• It uses an insecure algorithm.\n"));
     g_free(subject);
     g_free(issuer);
     return g_string_free(s, FALSE);
@@ -237,7 +242,7 @@ start_tls(NntpConn *c, int port, const char *trusted, char **cert_fpr, char **ce
     g_object_unref(id);
     if (!tls) {
         g_set_error(err, NNTP_ERROR, NNTP_ERROR_PROTOCOL,
-                    "TLS no disponible (¿falta glib-networking?): %s", e->message);
+                    _("TLS not available (is glib-networking missing?): %s"), e->message);
         g_error_free(e);
         return FALSE;
     }
@@ -247,11 +252,11 @@ start_tls(NntpConn *c, int port, const char *trusted, char **cert_fpr, char **ce
     if (!ok) {
         if (cc.fpr) {
             g_set_error(err, NNTP_ERROR, NNTP_ERROR_CERT,
-                        "El certificado de %s no es confiable", c->host);
+                        _("The certificate of %s is not trusted"), c->host);
             if (cert_fpr) *cert_fpr = g_strdup(cc.fpr);
             if (cert_info) *cert_info = g_strdup(cc.info);
         } else {
-            g_propagate_prefixed_error(err, e, "Error de TLS: ");
+            g_propagate_prefixed_error(err, e, _("TLS error: "));
             e = NULL;
         }
         g_clear_error(&e);
@@ -374,7 +379,7 @@ read_greeting(NntpConn *c, GError **err)
     if (!read_status(c, &code, &text, err))
         return FALSE;
     if (code != 200 && code != 201) {
-        g_set_error(err, NNTP_ERROR, code, "El servidor no atiende: %d %s", code, text);
+        g_set_error(err, NNTP_ERROR, code, _("The server is not answering: %d %s"), code, text);
         g_free(text);
         return FALSE;
     }
@@ -416,8 +421,9 @@ nntp_connect(const char *host, int port, ServerSecurity sec, const char *trusted
             }
             if (!greeted) {
                 g_set_error(err, NNTP_ERROR, NNTP_ERROR_PROTOCOL,
-                            "Error de TLS en el puerto %d: %s. Revisá que el puerto y la "
-                            "seguridad coincidan (563 = TLS, 119 = STARTTLS o sin cifrar).",
+                            _("TLS error on port %d: %s. Check that the "
+                              "port and the security match (563 = TLS, 119 "
+                              "= STARTTLS or unencrypted)."),
                             port, tls_err->message);
                 g_error_free(tls_err);
                 goto fail;
@@ -453,16 +459,17 @@ nntp_connect(const char *host, int port, ServerSecurity sec, const char *trusted
     if (sec == SEC_STARTTLS) {
         if (c->caps && c->caps[0] && !has_cap(c, "STARTTLS")) {
             g_set_error(err, NNTP_ERROR, NNTP_ERROR_NO_TLS,
-                        "El servidor no ofrece cifrado en el puerto %d (ni TLS directo ni "
-                        "STARTTLS). Probá con TLS en el puerto 563, o elegí «sin cifrar» "
-                        "si el servidor no tiene otra opción.", port);
+                        _("The server offers no encryption on port %d "
+                          "(neither direct TLS nor STARTTLS). Try TLS on "
+                          "port 563, or choose “unencrypted” if the server "
+                          "has no other option."), port);
             goto fail;
         }
         if (!command(c, &code, &text, err, "STARTTLS"))
             goto fail;
         if (code != 382) {
             g_set_error(err, NNTP_ERROR, NNTP_ERROR_NO_TLS,
-                        "El servidor rechazó STARTTLS: %d %s", code, text);
+                        _("The server rejected STARTTLS: %d %s"), code, text);
             goto fail;
         }
         g_free(text);
@@ -518,13 +525,13 @@ do_auth(NntpConn *c, GError **err)
     if (code != 281) {
         if (code == 481 || code == 482 || code == 502 || code == 381)
             g_set_error(err, NNTP_ERROR, NNTP_ERROR_AUTH,
-                        "Usuario o contraseña incorrectos (%d %s)", code, text);
+                        _("Wrong user name or password (%d %s)"), code, text);
         else if (code == 483)
             g_set_error(err, NNTP_ERROR, NNTP_ERROR_AUTH,
-                        "El servidor exige cifrado para iniciar sesión (%d %s)", code, text);
+                        _("The server requires encryption to log in (%d %s)"), code, text);
         else
             g_set_error(err, NNTP_ERROR, code,
-                        "El servidor no aceptó AUTHINFO: %d %s", code, text);
+                        _("The server did not accept AUTHINFO: %d %s"), code, text);
         g_free(text);
         return FALSE;
     }
@@ -620,7 +627,7 @@ nntp_list_active(NntpConn *c, GError **err)
             return NULL;
     }
     if (code != 215) {
-        server_error(err, code, "No se pudo pedir la lista de grupos", text);
+        server_error(err, code, _("Could not request the list of groups"), text);
         g_free(text);
         return NULL;
     }
@@ -678,9 +685,9 @@ nntp_group(NntpConn *c, const char *group, gint64 *count, gint64 *low, gint64 *h
         return FALSE;
     if (code != 211) {
         if (code == 411)
-            g_set_error(err, NNTP_ERROR, code, "El grupo %s no existe en el servidor", group);
+            g_set_error(err, NNTP_ERROR, code, _("The group %s does not exist on the server"), group);
         else
-            server_error(err, code, "No se pudo abrir el grupo", text);
+            server_error(err, code, _("Could not open the group"), text);
         g_free(text);
         return FALSE;
     }
@@ -718,7 +725,7 @@ nntp_over(NntpConn *c, gint64 lo, gint64 hi, NntpLineFunc each, gpointer user,
         return TRUE;
     }
     if (code != 224) {
-        server_error(err, code, "No se pudieron bajar los encabezados", text);
+        server_error(err, code, _("Could not download the headers"), text);
         g_free(text);
         return FALSE;
     }
@@ -745,9 +752,9 @@ nntp_article(NntpConn *c, const char *id, GError **err)
         return NULL;
     if (code != 220) {
         if (code == 430 || code == 423)
-            g_set_error(err, NNTP_ERROR, code, "El artículo ya no está en el servidor");
+            g_set_error(err, NNTP_ERROR, code, _("The article is no longer on the server"));
         else
-            server_error(err, code, "No se pudo bajar el artículo", text);
+            server_error(err, code, _("Could not download the article"), text);
         g_free(text);
         return NULL;
     }
@@ -775,9 +782,9 @@ nntp_post(NntpConn *c, const char *raw, GError **err)
     if (code != 340) {
         if (code == 440)
             g_set_error(err, NNTP_ERROR, code,
-                        "El servidor no permite publicar (%s)", text);
+                        _("The server does not allow posting (%s)"), text);
         else
-            server_error(err, code, "El servidor no aceptó POST", text);
+            server_error(err, code, _("The server did not accept POST"), text);
         g_free(text);
         return FALSE;
     }
@@ -808,7 +815,7 @@ nntp_post(NntpConn *c, const char *raw, GError **err)
     if (!ok)
         return FALSE;
     if (code != 240) {
-        server_error(err, code, "El servidor rechazó el artículo", text);
+        server_error(err, code, _("The server rejected the article"), text);
         g_free(text);
         return FALSE;
     }

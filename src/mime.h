@@ -84,6 +84,8 @@ char       *article_header_decoded(const Article *a, const char *name); /* o "" 
 
 /* Cita del artículo para empezar una respuesta: "Ana escribió:\n> ..." */
 char       *mime_quote_reply(const char *author, const char *body);
+gboolean    mime_is_attribution(const char *line);
+gboolean    mime_is_attachment_note(const char *line);
 
 /* Ajusta a 'width' columnas los párrafos propios (las citas no se tocan) */
 char       *mime_wrap_text(const char *text, int width);

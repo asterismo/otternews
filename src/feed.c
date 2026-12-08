@@ -13,6 +13,7 @@
 #include <libxml/HTMLparser.h>
 #include "feed.h"
 #include "mime.h"
+#include "i18n.h"
 
 #define NS_ATOM    "http://www.w3.org/2005/Atom"
 #define NS_CONTENT "http://purl.org/rss/1.0/modules/content/"
@@ -214,7 +215,7 @@ finish_item(FeedItem *it, const char *base)
             char *cut = g_utf8_offset_to_pointer(t, 77);
             strcpy(cut, "…");
         }
-        it->title = *t ? t : (g_free(t), g_strdup("(sin título)"));
+        it->title = *t ? t : (g_free(t), g_strdup(_("(untitled)")));
     }
 }
 
@@ -400,7 +401,7 @@ feed_parse(const char *data, gsize len, const char *base_url, GError **err)
                 g_ptr_array_add(f->items, rss_item(n, base_url));
     }
     if (!f->title)
-        f->title = g_strdup(f->link ? f->link : base_url ? base_url : "Canal sin nombre");
+        f->title = g_strdup(f->link ? f->link : base_url ? base_url : _("Unnamed feed"));
     xmlFreeDoc(doc);
     (void) err;
     return f;
@@ -498,7 +499,7 @@ opml_parse(const char *data, gsize len, GError **err)
 
     root = doc ? xmlDocGetRootElement(doc) : NULL;
     if (!root || !is(root, "opml", NULL)) {
-        g_set_error(err, FEED_ERROR, 1, "El archivo no es una lista OPML.");
+        g_set_error(err, FEED_ERROR, 1, _("The file is not an OPML list."));
         if (doc)
             xmlFreeDoc(doc);
         return NULL;
@@ -514,7 +515,7 @@ opml_write(GPtrArray *entries, const char *title)
 {
     GString *s = g_string_new("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                               "<opml version=\"2.0\">\n  <head>\n");
-    char    *t = g_markup_escape_text(title ? title : "Canales", -1);
+    char    *t = g_markup_escape_text(title ? title : _("Feeds"), -1);
     guint    i;
 
     g_string_append_printf(s, "    <title>%s</title>\n  </head>\n  <body>\n", t);

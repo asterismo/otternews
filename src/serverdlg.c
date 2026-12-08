@@ -6,6 +6,7 @@
 #include <string.h>
 #include "serverdlg.h"
 #include "sync.h"
+#include "i18n.h"
 
 typedef struct {
     GtkWidget  *dialog, *preset, *preset_note;
@@ -67,12 +68,13 @@ update_warning(Editor *e)
     const char *u = gtk_entry_get_text(GTK_ENTRY(e->user));
     if (sec == SEC_NONE && *u)
         gtk_label_set_markup(GTK_LABEL(e->warn),
-            "<span foreground=\"#E63946\">Sin cifrar, el usuario y la contraseña viajan a la "
-            "vista de cualquiera en la red.</span>");
+            _("<span foreground=\"#E63946\">Unencrypted, the user name and "
+              "password travel in plain view of anyone on the "
+              "network.</span>"));
     else if (sec == SEC_NONE)
         gtk_label_set_markup(GTK_LABEL(e->warn),
-            "<span size=\"small\" foreground=\"#6B7385\">Sin cifrar: está bien para "
-            "servidores que no piden contraseña.</span>");
+            _("<span size=\"small\" foreground=\"#6B7385\">Unencrypted: "
+              "fine for servers that do not ask for a password.</span>"));
     else
         gtk_label_set_text(GTK_LABEL(e->warn), "");
 }
@@ -107,7 +109,7 @@ on_preset_changed(GtkComboBox *c, Editor *e)
     e->last_sec = p->security;
     gtk_combo_box_set_active(GTK_COMBO_BOX(e->security), p->security);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(e->port), p->port);
-    m = g_markup_printf_escaped("<span size=\"small\">%s</span>", p->note);
+    m = g_markup_printf_escaped("<span size=\"small\">%s</span>", _(p->note));
     gtk_label_set_markup(GTK_LABEL(e->preset_note), m);
     g_free(m);
     if (!p->anonymous)
@@ -206,15 +208,15 @@ on_test_done(const SyncTestResult *r, gpointer data)
     if (r->cert_error && r->cert_fpr) {
         GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(e->dialog), GTK_DIALOG_MODAL,
                                               GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE,
-                                              "El certificado del servidor no es confiable");
+                                              _("The server's certificate is not trusted"));
         int        resp;
         char      *fpr = otter_pretty_fingerprint(r->cert_fpr);
         gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
-            "%s\nHuella SHA-256:\n%s\n\n¿Confiar en este certificado puntual?",
+            _("%s\nSHA-256 fingerprint:\n%s\n\nTrust this particular certificate?"),
             r->cert_info ? r->cert_info : "", fpr);
         g_free(fpr);
         gtk_dialog_add_buttons(GTK_DIALOG(d), GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
-                               "_Aceptar este certificado", GTK_RESPONSE_ACCEPT, NULL);
+                               _("_Accept This Certificate"), GTK_RESPONSE_ACCEPT, NULL);
         resp = gtk_dialog_run(GTK_DIALOG(d));
         gtk_widget_destroy(d);
         if (resp == GTK_RESPONSE_ACCEPT && !e->closed) {
@@ -234,12 +236,12 @@ run_test(Editor *e)
     Server *s = server_new();
     read_form(e, s);
     if (!*s->host) {
-        gtk_label_set_text(GTK_LABEL(e->result), "Falta el nombre del servidor.");
+        gtk_label_set_text(GTK_LABEL(e->result), _("The server name is missing."));
         server_free(s);
         return;
     }
     gtk_widget_set_sensitive(e->test, FALSE);
-    gtk_label_set_markup(GTK_LABEL(e->result), "<i>Probando…</i>");
+    gtk_label_set_markup(GTK_LABEL(e->result), _("<i>Testing…</i>"));
     e->refs++;
     sync_test_connection(s, on_test_done, e);
     server_free(s);
@@ -286,11 +288,11 @@ edit_dialog(GtkWindow *parent, Server *s, const char *title)
         GtkWidget *vb = gtk_vbox_new(FALSE, 4), *hb2 = gtk_hbox_new(FALSE, 8);
         guint      np, k;
         const ServerPreset *pr = server_presets(&np);
-        GtkWidget *pl = gtk_label_new_with_mnemonic("Servidor _conocido:");
+        GtkWidget *pl = gtk_label_new_with_mnemonic(_("_Known server:"));
         e->preset = gtk_combo_box_new_text();
-        gtk_combo_box_append_text(GTK_COMBO_BOX(e->preset), "Otro (escribir los datos)");
+        gtk_combo_box_append_text(GTK_COMBO_BOX(e->preset), _("Other (enter the details)"));
         for (k = 0; k < np; k++)
-            gtk_combo_box_append_text(GTK_COMBO_BOX(e->preset), pr[k].label);
+            gtk_combo_box_append_text(GTK_COMBO_BOX(e->preset), _(pr[k].label));
         gtk_combo_box_set_active(GTK_COMBO_BOX(e->preset), 0);
         gtk_label_set_mnemonic_widget(GTK_LABEL(pl), e->preset);
         gtk_box_pack_start(GTK_BOX(hb2), pl, FALSE, FALSE, 0);
@@ -310,32 +312,33 @@ edit_dialog(GtkWindow *parent, Server *s, const char *title)
     }
     e->name = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(e->name), s->name ? s->name : "");
-    row(t, 0, "_Nombre:", e->name, "Cómo aparece en la lista (opcional).");
+    row(t, 0, _("_Name:"), e->name, _("How it appears in the list (optional)."));
     e->host = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(e->host), s->host ? s->host : "");
     gtk_entry_set_activates_default(GTK_ENTRY(e->host), TRUE);
-    row(t, 1, "_Servidor:", e->host, "Por ejemplo news.tilde.club o news.eternal-september.org");
+    row(t, 1, _("_Server:"), e->host, _("For example news.tilde.club or "
+                                       "news.eternal-september.org"));
     e->security = gtk_combo_box_new_text();
-    gtk_combo_box_append_text(GTK_COMBO_BOX(e->security), "SSL/TLS (recomendado, puerto 563)");
-    gtk_combo_box_append_text(GTK_COMBO_BOX(e->security), "STARTTLS (puerto 119)");
-    gtk_combo_box_append_text(GTK_COMBO_BOX(e->security), "Sin cifrar (puerto 119)");
+    gtk_combo_box_append_text(GTK_COMBO_BOX(e->security), _("SSL/TLS (recommended, port 563)"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(e->security), _("STARTTLS (port 119)"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(e->security), _("Unencrypted (port 119)"));
     gtk_combo_box_set_active(GTK_COMBO_BOX(e->security), s->security);
     e->last_sec = s->security;
-    row(t, 2, "S_eguridad:", e->security, NULL);
+    row(t, 2, _("S_ecurity:"), e->security, NULL);
     e->port = gtk_spin_button_new_with_range(1, 65535, 1);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(e->port), s->port);
     hb = gtk_hbox_new(FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hb), e->port, FALSE, FALSE, 0);
-    row(t, 3, "_Puerto:", hb, NULL);
+    row(t, 3, _("_Port:"), hb, NULL);
     e->user = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(e->user), s->user ? s->user : "");
-    row(t, 4, "_Usuario:", e->user, "Vacío si el servidor no pide iniciar sesión.");
+    row(t, 4, _("_User:"), e->user, _("Empty if the server does not ask you to log in."));
     e->pass = gtk_entry_new();
     gtk_entry_set_visibility(GTK_ENTRY(e->pass), FALSE);
     gtk_entry_set_text(GTK_ENTRY(e->pass), s->password ? s->password : "");
-    row(t, 5, "_Contraseña:", e->pass, NULL);
+    row(t, 5, _("Pass_word:"), e->pass, NULL);
     e->remember = gtk_check_button_new_with_mnemonic(
-        "_Recordar la contraseña (en ~/.config/otternews/passwords, permisos 0600)");
+        _("_Remember the password (in ~/.config/otternews/passwords, permissions 0600)"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(e->remember), s->remember_password);
     gtk_table_attach(GTK_TABLE(t), e->remember, 1, 2, 6, 7, GTK_FILL, 0, 0, 0);
     e->warn = gtk_label_new(NULL);
@@ -343,7 +346,7 @@ edit_dialog(GtkWindow *parent, Server *s, const char *title)
     gtk_misc_set_alignment(GTK_MISC(e->warn), 0, 0.5);
     gtk_table_attach(GTK_TABLE(t), e->warn, 1, 2, 7, 8, GTK_FILL, 0, 0, 0);
     hb = gtk_hbox_new(FALSE, 8);
-    e->test = gtk_button_new_with_mnemonic("_Probar conexión");
+    e->test = gtk_button_new_with_mnemonic(_("_Test Connection"));
     gtk_button_set_image(GTK_BUTTON(e->test),
                          gtk_image_new_from_stock(GTK_STOCK_CONNECT, GTK_ICON_SIZE_BUTTON));
     g_signal_connect(e->test, "clicked", G_CALLBACK(on_test), e);
@@ -359,7 +362,7 @@ edit_dialog(GtkWindow *parent, Server *s, const char *title)
     gtk_widget_set_size_request(e->result, 300, -1);
     gtk_box_pack_start(GTK_BOX(hb), e->result, TRUE, TRUE, 0);
     gtk_table_attach(GTK_TABLE(t), hb, 0, 2, 8, 9, GTK_FILL, 0, 0, 4);
-    gtk_notebook_append_page(GTK_NOTEBOOK(nb), page, gtk_label_new("Servidor"));
+    gtk_notebook_append_page(GTK_NOTEBOOK(nb), page, gtk_label_new(_("Server")));
     g_signal_connect(e->security, "changed", G_CALLBACK(on_security_changed), e);
     if (e->preset) {
         g_signal_connect(e->preset, "changed", G_CALLBACK(on_preset_changed), e);
@@ -371,22 +374,24 @@ edit_dialog(GtkWindow *parent, Server *s, const char *title)
     /* ---- Identidad ---- */
     t = new_table(5);
     l = gtk_label_new(NULL);
-    gtk_label_set_markup(GTK_LABEL(l), "<span size=\"small\">Así firmás lo que publicás en "
-                         "este servidor. Ojo: el nombre y el correo quedan a la vista de "
-                         "todos, y se archivan.</span>");
+    gtk_label_set_markup(GTK_LABEL(l), _("<span size=\"small\">This is how "
+                                         "you sign what you post on this "
+                                         "server. Note: the name and email "
+                                         "are visible to everyone, and "
+                                         "they are archived.</span>"));
     gtk_label_set_line_wrap(GTK_LABEL(l), TRUE);
     gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
     gtk_table_attach(GTK_TABLE(t), l, 0, 2, 0, 1, GTK_FILL, 0, 0, 4);
     e->fullname = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(e->fullname), s->fullname ? s->fullname : "");
-    row(t, 1, "_Nombre:", e->fullname, NULL);
+    row(t, 1, _("_Name:"), e->fullname, NULL);
     e->email = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(e->email), s->email ? s->email : "");
-    row(t, 2, "C_orreo:", e->email,
-        "Hace falta para publicar. Podés usar una dirección solo para Usenet.");
+    row(t, 2, _("_Email:"), e->email,
+        _("Needed to post. You can use an address just for Usenet."));
     e->org = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(e->org), s->organization ? s->organization : "");
-    row(t, 3, "_Organización:", e->org, "Opcional, por ejemplo el nombre de tu tilde.");
+    row(t, 3, _("_Organization:"), e->org, _("Optional, for example the name of your tilde."));
     e->signature = gtk_text_view_new();
     b = gtk_text_view_get_buffer(GTK_TEXT_VIEW(e->signature));
     gtk_text_buffer_set_text(b, s->signature ? s->signature : "", -1);
@@ -401,9 +406,9 @@ edit_dialog(GtkWindow *parent, Server *s, const char *title)
     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(sw), GTK_SHADOW_IN);
     gtk_widget_set_size_request(sw, -1, 90);
     gtk_container_add(GTK_CONTAINER(sw), e->signature);
-    row(t, 4, "_Firma:", sw, "Va al final de cada mensaje, después de «-- ». Mejor que "
-                             "no pase de 4 líneas.");
-    gtk_notebook_append_page(GTK_NOTEBOOK(nb), t, gtk_label_new("Identidad"));
+    row(t, 4, _("Si_gnature:"), sw, _("Goes at the end of each message, after “-- "
+                               "”. Better not longer than 4 lines."));
+    gtk_notebook_append_page(GTK_NOTEBOOK(nb), t, gtk_label_new(_("Identity")));
 
     gtk_widget_show_all(e->dialog);
     gtk_widget_grab_focus(e->preset ? e->preset : e->host);
@@ -413,7 +418,7 @@ edit_dialog(GtkWindow *parent, Server *s, const char *title)
             break;
         if (!*gtk_entry_get_text(GTK_ENTRY(e->host))) {
             gtk_notebook_set_current_page(GTK_NOTEBOOK(nb), 0);
-            gtk_label_set_text(GTK_LABEL(e->result), "Falta el nombre del servidor.");
+            gtk_label_set_text(GTK_LABEL(e->result), _("The server name is missing."));
             gtk_widget_grab_focus(e->host);
             continue;
         }
@@ -432,7 +437,7 @@ serverdlg_add(GtkWindow *parent)
     Server *s = server_new();
     GError *err = NULL;
 
-    if (!edit_dialog(parent, s, "Agregar servidor de noticias")) {
+    if (!edit_dialog(parent, s, _("Add News Server"))) {
         server_free(s);
         return NULL;
     }
@@ -448,7 +453,7 @@ gboolean
 serverdlg_edit(GtkWindow *parent, Server *s)
 {
     GError *err = NULL;
-    if (!edit_dialog(parent, s, "Editar servidor"))
+    if (!edit_dialog(parent, s, _("Edit Server")))
         return FALSE;
     if (!servers_save(&err)) {
         g_warning("%s", err->message);
@@ -550,10 +555,10 @@ on_remove(GtkWidget *w, ListDlg *ld)
         return;
     d = gtk_message_dialog_new(GTK_WINDOW(ld->dialog), GTK_DIALOG_MODAL,
                                GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
-                               "¿Quitar el servidor «%s»?", server_label(s));
+                               _("Remove the server “%s”?"), server_label(s));
     gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
-        "Se borran también sus suscripciones, las marcas de leído y la caché de mensajes. "
-        "No se puede deshacer.");
+        _("Its subscriptions, read marks and message cache are deleted "
+          "too. This cannot be undone."));
     gtk_dialog_add_buttons(GTK_DIALOG(d), GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
                            GTK_STOCK_REMOVE, GTK_RESPONSE_ACCEPT, NULL);
     if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
@@ -577,7 +582,7 @@ serverdlg_list(GtkWindow *parent, ServersChangedFunc changed, gpointer data)
 
     ld->changed = changed;
     ld->data = data;
-    ld->dialog = gtk_dialog_new_with_buttons("Servidores de noticias", parent, GTK_DIALOG_MODAL,
+    ld->dialog = gtk_dialog_new_with_buttons(_("News Servers"), parent, GTK_DIALOG_MODAL,
                                              GTK_STOCK_CLOSE, GTK_RESPONSE_CLOSE, NULL);
     gtk_window_set_default_size(GTK_WINDOW(ld->dialog), 520, 300);
     hb = gtk_hbox_new(FALSE, 8);

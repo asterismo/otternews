@@ -4,6 +4,7 @@
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include "prefs.h"
+#include "i18n.h"
 
 Prefs prefs;
 

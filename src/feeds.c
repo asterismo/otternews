@@ -16,6 +16,7 @@
 #include "server.h"
 #include "store.h"
 #include "otternews.h"
+#include "i18n.h"
 
 #define FEEDS_ERROR (g_quark_from_static_string("otternews-canales"))
 
@@ -147,8 +148,8 @@ feeds_save(GError **err)
     guint      i;
 
     g_key_file_set_comment(kf, NULL, NULL,
-        " Canales RSS/Atom de OtterNews. Las marcas de leído están en newsrc-rss\n"
-        " y las entradas en ~/.local/share/otternews/rss/.", NULL);
+        _(" OtterNews RSS/Atom feeds. The read marks are in newsrc-rss\n "
+          "and the entries in ~/.local/share/otternews/rss/."), NULL);
     for (i = 0; i < a->len; i++)
         conf_to_keyfile(a->pdata[i], kf, ((FeedConf *) a->pdata[i])->id);
     data = g_key_file_to_data(kf, NULL, NULL);
@@ -320,7 +321,7 @@ append_file(const char *path, const char *data, gsize len)
     fd = g_open(path, O_WRONLY | O_CREAT | O_APPEND, 0600);
     if (fd >= 0) {
         if (write(fd, data, len) != (gssize) len)
-            g_warning("No se pudo escribir %s: %s", path, g_strerror(errno));
+            g_warning(_("Could not write %s: %s"), path, g_strerror(errno));
         close(fd);
     }
 }
@@ -402,7 +403,7 @@ feeds_fetch(const char *id, const char *url, FeedResult *res, GError **err)
                    r->final_url, err);
     if (!f) {
         if (err && !*err)
-            g_set_error(err, FEEDS_ERROR, 1, "Lo que hay en %s no es un canal RSS ni Atom",
+            g_set_error(err, FEEDS_ERROR, 1, _("What is at %s is not an RSS or Atom feed"),
                         url);
         http_response_free(r);
         goto fail;
@@ -545,8 +546,8 @@ feeds_probe(const char *url, char **feed_url, char **title, char **site, guint *
         g_free(u);
         u = found;
     }
-    g_set_error(err, FEEDS_ERROR, 1, "En %s no hay un canal RSS ni Atom, ni una página que "
-                "anuncie uno.", u);
+    g_set_error(err, FEEDS_ERROR, 1, _("There is no RSS or Atom feed at "
+                                       "%s, nor a page that announces one."), u);
     g_free(u);
     return FALSE;
 }

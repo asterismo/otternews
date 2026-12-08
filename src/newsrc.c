@@ -7,6 +7,7 @@
 #include <string.h>
 #include <glib/gstdio.h>
 #include "newsrc.h"
+#include "i18n.h"
 
 typedef struct {
     gint64 lo, hi;
