@@ -5,7 +5,7 @@
  * publicar) y recibe eventos en el hilo principal. Los artículos que se
  * abren y las publicaciones pasan adelante de las actualizaciones.
  *
- * Copyright (C) 2026 Sculptor Astro Soft
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef OTTERNEWS_SYNC_H

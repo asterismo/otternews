@@ -9,7 +9,7 @@
  * (":" suscripto, "!" no), así se puede llevar a otro programa o traer
  * de uno. Se guarda solo, un par de segundos después de cada cambio.
  *
- * Copyright (C) 2026 Sculptor Astro Soft
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef OTTERNEWS_NEWSRC_H

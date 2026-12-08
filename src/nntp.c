@@ -1,6 +1,6 @@
 /* nntp.c - cliente NNTP mínimo sobre GIO
  *
- * Copyright (C) 2026 Sculptor Astro Soft
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <stdlib.h>

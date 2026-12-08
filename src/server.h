@@ -3,7 +3,7 @@
  * La configuración va en ~/.config/otternews/servers.conf y las
  * contraseñas aparte, en ~/.config/otternews/passwords (permisos 0600).
  *
- * Copyright (C) 2026 Sculptor Astro Soft
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef OTTERNEWS_SERVER_H

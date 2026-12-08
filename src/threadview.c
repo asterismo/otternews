@@ -5,7 +5,7 @@
  * enlace para verlas) y la firma atenuada. Los enlaces son etiquetas del
  * búfer con una acción asociada.
  *
- * Copyright (C) 2026 Sculptor Astro Soft
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>

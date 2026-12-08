@@ -8,7 +8,7 @@
  * Todo se puede borrar: se vuelve a bajar. Las suscripciones y las marcas
  * de leído no están acá sino en ~/.config/otternews/newsrc-<servidor>.
  *
- * Copyright (C) 2026 Sculptor Astro Soft
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef OTTERNEWS_STORE_H

@@ -4,14 +4,13 @@
  * grupos suscriptos (y los no leídos), al medio los temas del grupo como
  * en un foro, a la derecha el tema abierto.
  *
- * Copyright (C) 2026 Sculptor Astro Soft
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include <gtk/gtk.h>
 #include <gdk/gdkkeysyms.h>
 #include "mainwin.h"
-#include "family.h"
 #include "server.h"
 #include "newsrc.h"
 #include "store.h"
@@ -1391,33 +1390,23 @@ on_search_icon(GtkEntry *e, GtkEntryIconPosition pos, GdkEvent *ev, MainWin *mw)
 }
 
 static void
-on_family(GtkWidget *w, MainWin *mw)
-{
-    family_show(GTK_WINDOW(mw->window), "otternews");
-}
-
-static void
 on_about(GtkWidget *w, MainWin *mw)
 {
-    const char *authors[] = { "Sculptor Astro Soft", NULL };
+    /* toda la información en el recuadro principal, igual en los cinco
+     * programas: sin botones de créditos ni de licencia */
+    char *info = g_strdup_printf("%s\n%s", "Desarrollado por Santiago Roland Alvarez (@asterismo)",
+                                 "Licencia: GNU GPL versión 3 o posterior");
     gtk_show_about_dialog(GTK_WINDOW(mw->window),
         "program-name", "OtterNews",
         "version", OTTER_VERSION,
         "logo-icon-name", "otternews",
         "comments", "Lector de grupos de noticias (Usenet/NNTP), solo texto,\n"
-                    "con los temas como en un foro.\n\n"
-                    "De la familia de LynxView, RhinoChat, PelicanMail y CrowFiler\n"
-                    "(Ayuda → La familia Sculptor Astro Soft).",
-        "copyright", "© 2026 Sculptor Astro Soft",
-        "license", "OtterNews es software libre: podés redistribuirlo y/o modificarlo bajo "
-                   "los términos de la Licencia Pública General GNU publicada por la Free "
-                   "Software Foundation, versión 3 o (a tu elección) cualquier versión "
-                   "posterior.\n\nSe distribuye con la esperanza de que sea útil, pero SIN "
-                   "NINGUNA GARANTÍA. Ver la GPL para más detalles.",
-        "wrap-license", TRUE,
-        "website", "https://github.com/asterismo/otternews",
-        "authors", authors,
+                    "con los temas como en un foro.",
+        "copyright", info,
+        "website", "https://github.com/asterismo",
+        "website-label", "github.com/asterismo",
         NULL);
+    g_free(info);
 }
 
 static void
@@ -1652,8 +1641,6 @@ build_menubar(MainWin *mw, GtkAccelGroup *accel)
     add_top(bar, "_Ver", m);
 
     m = gtk_menu_new();
-    add_item(m, GTK_STOCK_HOME, family_menu_label(), accel, FAMILY_ACCEL_KEY, FAMILY_ACCEL_MODS,
-             G_CALLBACK(on_family), mw);
     add_item(m, GTK_STOCK_ABOUT, "_Acerca de OtterNews", accel, 0, 0, G_CALLBACK(on_about), mw);
     add_top(bar, "Ay_uda", m);
     return bar;
