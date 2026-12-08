@@ -4,3 +4,4 @@ tests/test-core
 tests/fake-nntpd
 tools/make-icons
 *.tar.gz
+tests/fake-cert.pem

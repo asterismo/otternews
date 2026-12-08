@@ -11,6 +11,9 @@
 #include "../src/mime.h"
 #include "../src/threader.h"
 #include "../src/newsrc.h"
+#include "../src/server.h"
+#include "../src/prefs.h"
+#include "../src/backup.h"
 
 static void
 test_words(void)
@@ -318,6 +321,85 @@ test_newsrc(void)
     g_free(dir);
 }
 
+static void
+test_backup(void)
+{
+    char      *dir = g_dir_make_tmp("otternews-XXXXXX", NULL);
+    char      *path = g_build_filename(dir, "respaldo.conf", NULL), *text;
+    Server    *s;
+    BackupInfo info;
+    guint      added, updated;
+    GStatBuf   st;
+
+    g_setenv("XDG_CONFIG_HOME", dir, TRUE);
+    prefs_load();
+    /* dos servidores, uno con contraseña */
+    s = server_new();
+    s->host = g_strdup("news.tilde.club");
+    s->name = g_strdup("tilde.club");
+    s->email = g_strdup("ana@tilde.club");
+    s->signature = g_strdup("ana\n~tilde");
+    servers_add(s);
+    s = server_new();
+    s->host = g_strdup("news.tilde.green");
+    s->user = g_strdup("ana");
+    s->password = g_strdup("secreto");
+    servers_add(s);
+    newsrc_set_subscribed(newsrc_get("servidor-1"), "tilde.club", TRUE);
+    newsrc_mark_range(newsrc_get("servidor-1"), "tilde.club", 1, 50, TRUE);
+    prefs.view = VIEW_TREE;
+    g_assert_true(backup_export(path, FALSE, NULL));
+    g_assert_cmpint(g_stat(path, &st), ==, 0);
+    g_assert_cmpint(st.st_mode & 0777, ==, 0600);
+    g_assert_true(backup_peek(path, &info, NULL));
+    g_assert_cmpuint(info.servers, ==, 2);
+    g_assert_false(info.passwords);
+    backup_info_clear(&info);
+
+    /* otra instalación: ya tiene tilde.club con otras marcas */
+    g_ptr_array_set_size(servers_get(), 0);
+    newsrc_forget("servidor-1");
+    newsrc_forget("servidor-2");
+    s = server_new();
+    s->host = g_strdup("NEWS.tilde.club");
+    s->name = g_strdup("viejo");
+    servers_add(s);
+    newsrc_mark_range(newsrc_get("servidor-1"), "tilde.club", 40, 60, TRUE);
+    prefs.view = VIEW_CONVERSATION;
+
+    g_assert_true(backup_import(path, TRUE, &added, &updated, NULL));
+    g_assert_cmpuint(added, ==, 1);
+    g_assert_cmpuint(updated, ==, 1);
+    g_assert_cmpuint(servers_get()->len, ==, 2);
+    s = servers_find("servidor-1");
+    g_assert_cmpstr(s->name, ==, "tilde.club");
+    g_assert_cmpstr(s->signature, ==, "ana\n~tilde");
+    s = servers_find("servidor-2");
+    g_assert_cmpstr(s->host, ==, "news.tilde.green");
+    g_assert_null(s->password);       /* el respaldo no tenía contraseñas */
+    g_assert_cmpint(prefs.view, ==, VIEW_TREE);
+    text = newsrc_to_text(newsrc_get("servidor-1"));
+    g_assert_cmpstr(text, ==, "tilde.club: 1-60\n");
+    g_free(text);
+
+    /* con contraseñas */
+    g_assert_true(backup_export(path, TRUE, NULL));
+    g_assert_true(backup_peek(path, &info, NULL));
+    g_assert_true(info.passwords);
+    backup_info_clear(&info);
+    {
+        GError *err = NULL;
+        char   *bad = g_build_filename(dir, "otro.conf", NULL);
+        g_file_set_contents(bad, "[grupo]\nclave=1\n", -1, NULL);
+        g_assert_false(backup_peek(bad, &info, &err));
+        g_assert_nonnull(err);
+        g_error_free(err);
+        g_free(bad);
+    }
+    g_free(path);
+    g_free(dir);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -331,5 +413,6 @@ main(int argc, char **argv)
     g_test_add_func("/mime/publicar", test_post);
     g_test_add_func("/hilos/jwz", test_threads);
     g_test_add_func("/newsrc/marcas", test_newsrc);
+    g_test_add_func("/respaldo/exportar-importar", test_backup);
     return g_test_run();
 }

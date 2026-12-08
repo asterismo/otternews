@@ -32,5 +32,9 @@ extern Prefs prefs;
 
 void prefs_load(void);
 void prefs_save(void);
+/* Para el respaldo: los grupos van con 'prefix' adelante ("vista" →
+ * "pref-vista"). 'window': también tamaño de ventana y divisores. */
+void prefs_from_keyfile(GKeyFile *kf, const char *prefix, gboolean window);
+void prefs_to_keyfile(GKeyFile *kf, const char *prefix, gboolean window);
 
 #endif

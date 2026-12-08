@@ -22,6 +22,7 @@
 #include "serverdlg.h"
 #include "groupsdlg.h"
 #include "compose.h"
+#include "backup.h"
 #include "otternews.h"
 
 enum { G_ICON, G_MARKUP, G_SERVER, G_GROUP, G_UNREAD, G_N };
@@ -656,20 +657,12 @@ on_cert_error(MainWin *mw, const SyncEvent *ev)
     Server    *s = servers_find(ev->server);
     GtkWidget *d;
     char      *fpr;
-    int        r, i;
-    GString   *pretty;
+    int        r;
 
     if (!s || g_hash_table_contains(mw->asking, s->id))
         return;
     g_hash_table_add(mw->asking, g_strdup(s->id));
-    pretty = g_string_new(NULL);
-    for (i = 0; ev->cert_fpr && ev->cert_fpr[i]; i += 2) {
-        if (i)
-            g_string_append_c(pretty, i % 32 ? ':' : '\n');
-        g_string_append_len(pretty, ev->cert_fpr + i, 2);
-    }
-    fpr = g_ascii_strup(pretty->str, -1);
-    g_string_free(pretty, TRUE);
+    fpr = otter_pretty_fingerprint(ev->cert_fpr);
     d = gtk_message_dialog_new(GTK_WINDOW(mw->window), GTK_DIALOG_MODAL,
                                GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE,
                                "El certificado de %s no es confiable", s->host);
@@ -1097,6 +1090,154 @@ on_add_server(GtkWidget *w, MainWin *mw)
     }
 }
 
+/* ---------- respaldo ---------- */
+
+static void save_geometry(MainWin *mw);
+
+static void
+info_box(MainWin *mw, GtkMessageType type, const char *primary, const char *secondary)
+{
+    GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(mw->window), GTK_DIALOG_MODAL, type,
+                                          GTK_BUTTONS_CLOSE, "%s", primary);
+    if (secondary)
+        gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d), "%s", secondary);
+    gtk_dialog_run(GTK_DIALOG(d));
+    gtk_widget_destroy(d);
+}
+
+static void
+on_export(GtkWidget *w, MainWin *mw)
+{
+    GtkWidget *fc, *pw;
+    GDateTime *now = g_date_time_new_now_local();
+    char      *name = g_date_time_format(now, "otternews-respaldo-%Y-%m-%d.conf");
+
+    g_date_time_unref(now);
+    if (!servers_get()->len) {
+        info_box(mw, GTK_MESSAGE_INFO, "No hay nada que exportar todavía",
+                 "Primero agregá un servidor.");
+        g_free(name);
+        return;
+    }
+    fc = gtk_file_chooser_dialog_new("Exportar la configuración", GTK_WINDOW(mw->window),
+                                     GTK_FILE_CHOOSER_ACTION_SAVE,
+                                     GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                                     GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
+    gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(fc), TRUE);
+    gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(fc), g_get_home_dir());
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(fc), name);
+    pw = gtk_check_button_new_with_mnemonic(
+        "Incluir las _contraseñas (quedan en texto plano dentro del archivo)");
+    gtk_file_chooser_set_extra_widget(GTK_FILE_CHOOSER(fc), pw);
+    if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT) {
+        char    *path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
+        gboolean with_pw = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(pw));
+        GError  *err = NULL;
+        gtk_widget_hide(fc);
+        save_geometry(mw);
+        prefs_save();
+        if (backup_export(path, with_pw, &err)) {
+            char *t = g_strdup_printf("Se guardaron %u servidor%s con sus identidades, "
+                                      "suscripciones y marcas de leído, y las "
+                                      "preferencias%s.\n\n%s", servers_get()->len,
+                                      servers_get()->len == 1 ? "" : "es",
+                                      with_pw ? ", con las contraseñas" : " (sin contraseñas)",
+                                      path);
+            info_box(mw, GTK_MESSAGE_INFO, "Configuración exportada", t);
+            g_free(t);
+        } else {
+            info_box(mw, GTK_MESSAGE_ERROR, "No se pudo exportar", err->message);
+            g_error_free(err);
+        }
+        g_free(path);
+    }
+    gtk_widget_destroy(fc);
+    g_free(name);
+}
+
+static void apply_view_prefs(MainWin *mw);
+
+static void
+on_import(GtkWidget *w, MainWin *mw)
+{
+    GtkWidget     *fc, *d, *with_prefs;
+    GtkFileFilter *f;
+    char          *path = NULL;
+    BackupInfo     info;
+    GError        *err = NULL;
+    guint          added, updated;
+    int            r;
+
+    fc = gtk_file_chooser_dialog_new("Importar la configuración", GTK_WINDOW(mw->window),
+                                     GTK_FILE_CHOOSER_ACTION_OPEN,
+                                     GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                                     GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT, NULL);
+    gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(fc), g_get_home_dir());
+    f = gtk_file_filter_new();
+    gtk_file_filter_set_name(f, "Respaldos de OtterNews (*.conf)");
+    gtk_file_filter_add_pattern(f, "*.conf");
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(fc), f);
+    f = gtk_file_filter_new();
+    gtk_file_filter_set_name(f, "Todos los archivos");
+    gtk_file_filter_add_pattern(f, "*");
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(fc), f);
+    if (gtk_dialog_run(GTK_DIALOG(fc)) == GTK_RESPONSE_ACCEPT)
+        path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(fc));
+    gtk_widget_destroy(fc);
+    if (!path)
+        return;
+
+    if (!backup_peek(path, &info, &err)) {
+        info_box(mw, GTK_MESSAGE_ERROR, "No se pudo leer el respaldo", err->message);
+        g_error_free(err);
+        g_free(path);
+        return;
+    }
+    d = gtk_message_dialog_new(GTK_WINDOW(mw->window), GTK_DIALOG_MODAL,
+                               GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
+                               "¿Importar este respaldo?");
+    gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
+        "Respaldo%s%s con %u servidor%s, %s.\n\nNo se borra nada: los servidores que ya "
+        "tenés (mismo servidor, puerto y usuario) se actualizan, los demás se agregan, y "
+        "las suscripciones y marcas de leído se juntan con las que ya había.",
+        info.date ? " del " : "", info.date ? info.date : "", info.servers,
+        info.servers == 1 ? "" : "es",
+        info.passwords ? "con contraseñas" : "sin contraseñas");
+    with_prefs = gtk_check_button_new_with_mnemonic("Usar también sus _preferencias "
+                                                    "(vista, red, redacción)");
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(with_prefs), TRUE);
+    gtk_box_pack_start(GTK_BOX(gtk_message_dialog_get_message_area(GTK_MESSAGE_DIALOG(d))),
+                       with_prefs, FALSE, FALSE, 0);
+    gtk_widget_show(with_prefs);
+    gtk_dialog_add_buttons(GTK_DIALOG(d), GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                           "_Importar", GTK_RESPONSE_ACCEPT, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_ACCEPT);
+    r = gtk_dialog_run(GTK_DIALOG(d));
+    {
+        gboolean use_prefs = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(with_prefs));
+        gtk_widget_destroy(d);
+        backup_info_clear(&info);
+        if (r != GTK_RESPONSE_ACCEPT) {
+            g_free(path);
+            return;
+        }
+        if (!backup_import(path, use_prefs, &added, &updated, &err)) {
+            info_box(mw, GTK_MESSAGE_ERROR, "No se pudo importar", err->message);
+            g_error_free(err);
+            g_free(path);
+            return;
+        }
+        if (use_prefs)
+            apply_view_prefs(mw);
+    }
+    on_servers_changed(NULL, mw);
+    sync_all(mw);
+    restart_refresh_timer(mw);
+    set_status(mw, "Respaldo importado: %u servidor%s nuevo%s, %u actualizado%s", added,
+               added == 1 ? "" : "es", added == 1 ? "" : "s", updated, updated == 1 ? "" : "s");
+    g_free(path);
+}
+
 static void
 on_prefs(GtkWidget *w, MainWin *mw)
 {
@@ -1191,6 +1332,23 @@ on_monospace(GtkCheckMenuItem *item, MainWin *mw)
     prefs.monospace = gtk_check_menu_item_get_active(item);
     threadview_set_monospace(mw->tv, prefs.monospace);
     prefs_save();
+}
+
+/* Las preferencias cambiaron por afuera (respaldo): menús y vista al día */
+static void
+apply_view_prefs(MainWin *mw)
+{
+    mw->syncing_menu = TRUE;
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mw->mi_view[prefs.view]), TRUE);
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mw->mi_unread_only), prefs.unread_only);
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mw->mi_expand), prefs.expand_quotes);
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mw->mi_mono), prefs.monospace);
+    gtk_combo_box_set_active(GTK_COMBO_BOX(mw->search_in), prefs.search_field);
+    mw->syncing_menu = FALSE;
+    threadview_set_mode(mw->tv, prefs.view);
+    threadview_set_expand_quotes(mw->tv, prefs.expand_quotes);
+    threadview_set_monospace(mw->tv, prefs.monospace);
+    fill_topics(mw, threadview_root(mw->tv));
 }
 
 static gboolean
@@ -1431,6 +1589,11 @@ build_menubar(MainWin *mw, GtkAccelGroup *accel)
                           GDK_CONTROL_MASK, G_CALLBACK(on_new_topic), mw);
     mw->mi_reply = add_item(m, OTTER_STOCK_REPLY, "_Responder…", accel, GDK_KEY_r,
                             GDK_CONTROL_MASK, G_CALLBACK(on_reply), mw);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+    add_item(m, GTK_STOCK_SAVE_AS, "_Exportar configuración…", accel, 0, 0,
+             G_CALLBACK(on_export), mw);
+    add_item(m, GTK_STOCK_OPEN, "_Importar configuración…", accel, 0, 0,
+             G_CALLBACK(on_import), mw);
     gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
     add_item(m, GTK_STOCK_QUIT, "_Salir", accel, GDK_KEY_q, GDK_CONTROL_MASK,
              G_CALLBACK(on_quit), mw);
@@ -1695,23 +1858,37 @@ mainwin_new(void)
 static gboolean
 first_run(gpointer data)
 {
-    MainWin   *mw = data;
-    GtkWidget *d;
-    int        r;
+    MainWin            *mw = data;
+    GtkWidget          *d;
+    guint               n;
+    const ServerPreset *club = server_presets(&n);
+    int                 r;
 
     d = gtk_message_dialog_new(GTK_WINDOW(mw->window), GTK_DIALOG_MODAL,
                                GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
                                "Todavía no hay ningún servidor de noticias");
     gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
-        "Para leer grupos hace falta un servidor NNTP: el de tu tilde (por ejemplo, "
-        "news.tilde.club) o cualquier otro. ¿Lo agregamos ahora?");
+        "Para empezar a leer ya, sin cuenta, está el servidor de tilde.club "
+        "(news.tilde.club, con SSL/TLS), que comparte los grupos tilde.* con el resto del "
+        "tildeverso.\n\nTambién podés elegir otro servidor conocido (tilde.green, Eternal "
+        "September) o escribir los datos de cualquiera.");
     gtk_dialog_add_buttons(GTK_DIALOG(d), "_Más tarde", GTK_RESPONSE_CANCEL,
-                           "_Agregar servidor…", GTK_RESPONSE_ACCEPT, NULL);
+                           "_Otro servidor…", GTK_RESPONSE_REJECT,
+                           "_Leer tilde.club", GTK_RESPONSE_ACCEPT, NULL);
     gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_ACCEPT);
     r = gtk_dialog_run(GTK_DIALOG(d));
     gtk_widget_destroy(d);
-    if (r == GTK_RESPONSE_ACCEPT)
+    if (r == GTK_RESPONSE_ACCEPT) {
+        Server *s = server_new();
+        server_apply_preset(s, &club[0]);
+        servers_add(s);
+        servers_save(NULL);
+        start_server(mw, s);
+        fill_tree(mw);
+        groupsdlg_open(GTK_WINDOW(mw->window), s, on_groups_changed, mw);
+    } else if (r == GTK_RESPONSE_REJECT) {
         on_add_server(NULL, mw);
+    }
     return FALSE;
 }
 

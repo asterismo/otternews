@@ -6,7 +6,7 @@
 #ifndef OTTERNEWS_H
 #define OTTERNEWS_H
 
-#define OTTER_VERSION    "0.1.0"
+#define OTTER_VERSION    "0.2.0"
 #define OTTER_USER_AGENT "OtterNews/" OTTER_VERSION " (GTK2)"
 
 /* Paleta de la familia (la misma de PelicanMail y RhinoChat) */

@@ -18,7 +18,7 @@ y **LynxView** (imágenes), y es la versión de escritorio de
 
 <p align="center"><img src="data/screenshots/otternews.png" alt="OtterNews con un tema abierto como conversación" width="720"></p>
 
-## Qué hace (versión 0.1.0)
+## Qué hace (versión 0.2.0)
 
 **Tres paneles**, como PelicanMail: servidores y grupos | temas | el tema
 abierto. Los divisores, el tamaño de la ventana, la vista elegida y el
@@ -27,17 +27,31 @@ abierto. Los divisores, el tamaño de la ventana, la vista elegida y el
 **Servidores**
 - Varios servidores, cada uno con su **identidad** para publicar (nombre,
   correo, organización y firma).
-- **TLS** (puerto 563), **STARTTLS** o sin cifrar (puerto 119), y
-  **AUTHINFO USER/PASS**. Si el servidor pide iniciar sesión a mitad de
-  camino (respuesta 480), OtterNews lo hace solo.
+- **Servidores conocidos ya cargados**: al agregar uno se puede elegir de
+  la lista en vez de escribir los datos.
+
+  | Servidor | Dirección | Cuenta |
+  |---|---|---|
+  | tilde.club | `news.tilde.club`, SSL/TLS 563 | Se lee sin cuenta; para publicar desde afuera, la de tilde.club |
+  | tilde.green | `news.tilde.green`, SSL/TLS 563 | La de tilde.green (sin ella se ven pocos grupos) |
+  | Eternal September | `news.eternal-september.org`, SSL/TLS 563 | Registro gratis en eternal-september.org |
+
+  La primera vez que se abre OtterNews ofrece **leer tilde.club ya**, sin
+  cuenta: los grupos `tilde.*` se comparten entre los servidores del
+  tildeverso.
+- **SSL/TLS** directo (puerto 563, el recomendado), **STARTTLS** o sin
+  cifrar (puerto 119), y **AUTHINFO USER/PASS**. Con TLS se manda el nombre
+  del servidor (SNI, RFC 8143). Si el servidor pide iniciar sesión a mitad
+  de camino (respuesta 480), OtterNews lo hace solo.
 - Botón **Probar conexión**: conecta, inicia sesión y muestra si se puede
   publicar y qué capacidades tiene el servidor.
 - Certificados verificados con las autoridades del sistema. Si uno no es
   confiable (lo habitual en un tilde con certificado autofirmado) se muestra
   su huella SHA-256 y se puede aceptar ese certificado puntual; si cambia,
   vuelve a preguntar.
-- Si con TLS el puerto resulta hablar texto plano, se pasa a STARTTLS
-  (nunca a una conexión sin cifrar) y se corrige la configuración.
+- Si con SSL/TLS el puerto resulta hablar texto plano, se pasa a STARTTLS
+  (nunca a una conexión sin cifrar) y se corrige la configuración; y si
+  con STARTTLS el puerto espera TLS directo, se usa TLS directo.
 - Si falta la contraseña o el servidor la rechaza, se pide de nuevo.
 
 **Grupos**
@@ -100,6 +114,17 @@ abierto. Los divisores, el tamaño de la ventana, la vista elegida y el
   (`~/.config/otternews/newsrc-<servidor>`), para llevarlas a otro programa
   o traerlas de uno.
 
+**Respaldo de la configuración**
+- *Archivo → Exportar configuración* guarda en un solo archivo de texto
+  (permisos 0600) los servidores con sus identidades y certificados
+  aceptados, las suscripciones y marcas de leído de cada uno y las
+  preferencias. Las **contraseñas** van solo si marcás la casilla (quedan
+  en texto plano dentro del archivo).
+- *Archivo → Importar configuración* **no borra nada**: los servidores que
+  ya tenés (mismo servidor, puerto y usuario) se actualizan, los demás se
+  agregan, y las suscripciones y marcas de leído se juntan con las que ya
+  había. Las preferencias se usan si querés.
+
 ## Atajos de teclado
 
 | Tecla | Función | Tecla | Función |
@@ -122,7 +147,8 @@ o no leído.
 |---|---|---|
 | GTK+ 2 | 2.24 | `gtk+2` (serie l) |
 | GLib/GIO | 2.58 | `glib2` (serie l) |
-| glib-networking | — | `glib-networking` (serie l): TLS y STARTTLS |
+| glib-networking | — | `glib-networking` (serie l): SSL/TLS y STARTTLS |
+| certificados raíz | — | `ca-certificates` (serie n): para verificar los servidores |
 
 Todo viene en la instalación completa de Slackware 15.0, de 32 o 64 bits.
 Sin glib-networking el programa compila y funciona, pero solo con
@@ -146,14 +172,18 @@ format=flowed y un adjunto):
 
 ```sh
 make test-server          # escucha en 127.0.0.1:11119, sin cifrar
-tests/fake-nntpd -a ana:secreto    # igual, pero pide usuario y contraseña
+make test-server-tls      # STARTTLS en 11119 y SSL/TLS directo en 11563
+tests/fake-nntpd -a ana:secreto    # pide usuario y contraseña
 ```
 
 y en OtterNews se agrega el servidor `127.0.0.1`, puerto `11119`, *sin
-cifrar*. Lo que se publica queda en memoria mientras el servidor corre.
+cifrar* (o *STARTTLS*; o puerto `11563` con *SSL/TLS*). La versión con
+cifrado usa un certificado autofirmado que hace `openssl` la primera vez,
+así que OtterNews pide aceptarlo: sirve para probar ese aviso. Lo que se
+publica queda en memoria mientras el servidor corre.
 
-Las pruebas del núcleo (MIME, fechas, hilos y .newsrc) se corren con
-`make check`.
+Las pruebas del núcleo (MIME, fechas, hilos, .newsrc y respaldo) se
+corren con `make check`.
 
 Instalar: `make install` (prefijo `/usr/local`; se cambia con `PREFIX=/usr`).
 Instala también el lanzador `.desktop` y el ícono en todos los tamaños.
@@ -187,11 +217,12 @@ instala). Solo usa cairo, que ya viene con GTK.
 
 1. ~~Lector: servidores, grupos, temas tipo foro, conversación y árbol~~ ✔
 2. ~~Responder y crear temas, MIME, caché, marcas de leído en .newsrc~~ ✔
-3. Importar y exportar `.newsrc` de otros lectores; servidores tilde
-   conocidos ya cargados
-4. Marcar temas para seguir, filtro de autores y asuntos (kill-file)
-5. Cancelar y reemplazar mensajes propios (Cancel, Supersedes)
-6. Firmar con OpenPGP, como PelicanMail
+3. ~~SSL/TLS y STARTTLS probados de punta a punta, servidores tilde ya
+   cargados, exportar e importar la configuración~~ ✔
+4. Importar y exportar el `.newsrc` de otros lectores (tin, slrn)
+5. Marcar temas para seguir, filtro de autores y asuntos (kill-file)
+6. Cancelar y reemplazar mensajes propios (Cancel, Supersedes)
+7. Firmar con OpenPGP, como PelicanMail
 
 ## Estructura
 
@@ -199,7 +230,8 @@ instala). Solo usa cairo, que ya viene con GTK.
 data/            ícono (PNG de 16 a 256 px y SVG), lanzador .desktop, captura
 slackbuild/      SlackBuild para hacer el paquete .tgz
 tools/           generador del ícono (make icons)
-tests/           pruebas del núcleo (make check) y servidor NNTP de juguete
+tests/           pruebas del núcleo (make check) y servidor NNTP de juguete,
+                 con STARTTLS y SSL/TLS (make test-server-tls)
 src/main.c       arranque
 src/mainwin.c    ventana: menús, barra, servidores y grupos, lista de temas,
                  búsqueda, contraseñas y certificados
@@ -214,7 +246,8 @@ src/mime.c       encabezados, RFC 2047, QP, base64, charsets, flowed,
 src/threader.c   temas a partir de los encabezados (algoritmo de JWZ)
 src/store.c      caché en disco
 src/newsrc.c     suscripciones y marcas de leído (.newsrc)
-src/server.c     servidores: servers.conf y passwords
+src/server.c     servidores: servers.conf, passwords, servidores conocidos
+src/backup.c     exportar e importar la configuración
 src/prefs.c      preferencias
 src/icons.c      íconos de la barra de herramientas dibujados con cairo
 ```

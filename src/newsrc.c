@@ -122,7 +122,7 @@ ranges_remove(GArray *r, gint64 lo, gint64 hi)
 }
 
 static void
-parse_line(Newsrc *nr, char *line)
+parse_line(Newsrc *nr, char *line, gboolean merge)
 {
     char  *sep = strpbrk(line, ":!");
     Entry *e;
@@ -137,7 +137,10 @@ parse_line(Newsrc *nr, char *line)
         e = entry_get(nr, name, TRUE);
         g_free(name);
     }
-    e->subscribed = *sep == ':';
+    if (merge)
+        e->subscribed |= *sep == ':';
+    else
+        e->subscribed = *sep == ':';
     parts = g_strsplit(sep + 1, ",", -1);
     for (i = 0; parts[i]; i++) {
         char  *s = g_strstrip(parts[i]), *dash;
@@ -177,7 +180,7 @@ newsrc_get(const char *id)
         int    i;
         for (i = 0; lines[i]; i++)
             if (lines[i][0] && lines[i][0] != '#')
-                parse_line(nr, lines[i]);
+                parse_line(nr, lines[i], FALSE);
         g_strfreev(lines);
         g_free(data);
     }
@@ -185,11 +188,10 @@ newsrc_get(const char *id)
     return nr;
 }
 
-static void
-save_one(Newsrc *nr)
+char *
+newsrc_to_text(Newsrc *nr)
 {
     GString *s = g_string_new(NULL);
-    char    *dir = g_path_get_dirname(nr->path), *tmp;
     guint    i, k;
 
     for (i = 0; i < nr->entries->len; i++) {
@@ -208,13 +210,22 @@ save_one(Newsrc *nr)
         }
         g_string_append_c(s, '\n');
     }
+    return g_string_free(s, FALSE);
+}
+
+static void
+save_one(Newsrc *nr)
+{
+    char *text = newsrc_to_text(nr);
+    char *dir = g_path_get_dirname(nr->path), *tmp;
+
     g_mkdir_with_parents(dir, 0700);
     tmp = g_strconcat(nr->path, ".nuevo", NULL);
-    if (g_file_set_contents(tmp, s->str, s->len, NULL))
+    if (g_file_set_contents(tmp, text, -1, NULL))
         g_rename(tmp, nr->path);
     g_free(tmp);
     g_free(dir);
-    g_string_free(s, TRUE);
+    g_free(text);
     nr->dirty = FALSE;
 }
 
@@ -250,6 +261,22 @@ touch(Newsrc *nr)
     nr->dirty = TRUE;
     if (!save_timer)
         save_timer = g_timeout_add_seconds(3, on_save_timer, NULL);
+}
+
+void
+newsrc_merge_text(Newsrc *nr, const char *text)
+{
+    char **lines = g_strsplit(text ? text : "", "\n", -1);
+    int    i;
+    for (i = 0; lines[i]; i++)
+        if (lines[i][0] && lines[i][0] != '#')
+            parse_line(nr, lines[i], TRUE);
+    g_strfreev(lines);
+    if (nr->subs) {
+        g_ptr_array_free(nr->subs, TRUE);
+        nr->subs = NULL;
+    }
+    touch(nr);
 }
 
 void

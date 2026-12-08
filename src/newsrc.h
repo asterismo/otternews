@@ -23,6 +23,11 @@ Newsrc    *newsrc_get(const char *server_id);     /* carga si hace falta */
 void       newsrc_forget(const char *server_id);  /* al borrar el servidor */
 void       newsrc_save_all(void);                 /* al salir */
 
+/* El contenido en formato .newsrc, y sumar el de otro (une suscripciones y
+ * marcas de leído) */
+char      *newsrc_to_text(Newsrc *nr);
+void       newsrc_merge_text(Newsrc *nr, const char *text);
+
 /* Grupos suscriptos, en el orden del archivo (no liberar los nombres) */
 GPtrArray *newsrc_subscribed(Newsrc *nr);
 gboolean   newsrc_is_subscribed(Newsrc *nr, const char *group);
