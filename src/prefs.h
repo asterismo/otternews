@@ -24,6 +24,7 @@ typedef struct {
     int       cache_days;        /* artículos sin abrir que se borran */
     gboolean  wrap_compose;      /* ajustar a 72 columnas al publicar */
     int       search_field;      /* 0 asunto, 1 autor, 2 texto */
+    int       global_search_field; /* lo mismo, en «Buscar en todos» */
     char     *last_server;
     char     *last_group;
 } Prefs;

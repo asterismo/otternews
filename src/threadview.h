@@ -62,6 +62,17 @@ const char   *threadview_body(ThreadView *tv, const char *msgid);
 /* Encabezado crudo de un mensaje del tema ya bajado (o NULL) */
 const char   *threadview_header(ThreadView *tv, const char *msgid, const char *name);
 
+/* Buscar en el tema abierto, como en un navegador: se resaltan todas las
+ * coincidencias (sin importar mayúsculas ni tildes; las citas plegadas que
+ * tienen alguna se despliegan) y se puede ir de una a otra. Lo buscado
+ * sigue valiendo al abrir otro tema, que se abre en la primera. NULL o ""
+ * deja de buscar. La función avisa cada vez que cambian: 'cur' empieza en
+ * 0 (-1 = ninguna marcada) y 'total' puede ser 0. */
+typedef void (*ThreadFindFunc)(ThreadView *tv, int cur, int total, gpointer data);
+void          threadview_set_find_func(ThreadView *tv, ThreadFindFunc func, gpointer data);
+void          threadview_find(ThreadView *tv, const char *query);
+void          threadview_find_step(ThreadView *tv, int dir);   /* +1 / -1 */
+
 /* Abre una dirección en el navegador (gtk_show_uri, o xdg-open/exo-open) */
 gboolean      otter_open_uri(GtkWidget *parent, const char *uri, GError **err);
 

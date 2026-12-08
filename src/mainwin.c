@@ -25,6 +25,7 @@
 #include "backup.h"
 #include "feeds.h"
 #include "feeddlg.h"
+#include "searchdlg.h"
 #include "otternews.h"
 #include "i18n.h"
 
@@ -49,6 +50,10 @@ struct _MainWin {
     GHashTable    *own_posts;      /* "servidor\ngrupo": publicamos ahí hace poco */
     guint          refresh_timer, search_timer;
     gboolean       syncing_menu, filling;
+    /* buscar en el tema abierto: en la barra de estado, como un navegador */
+    GtkWidget     *findbar, *find_entry, *find_count, *find_prev, *find_next;
+    guint          find_timer;
+    char          *find_synced;    /* lo que vino del buscador de temas */
 };
 
 static void refresh_group_counts(MainWin *mw, const char *sid, const char *group);
@@ -311,23 +316,7 @@ topic_unread(MainWin *mw, const Topic *t)
     return n;
 }
 
-static char *
-fold(const char *s)
-{
-    char *n = g_utf8_normalize(s ? s : "", -1, G_NORMALIZE_DEFAULT);
-    char *f = g_utf8_casefold(n ? n : "", -1);
-    GString *out = g_string_new(NULL);
-    const char *p;
-    /* sin tildes: "accion" encuentra "acción" */
-    for (p = f; *p; p = g_utf8_next_char(p)) {
-        gunichar c = g_utf8_get_char(p);
-        if (g_unichar_type(c) != G_UNICODE_NON_SPACING_MARK)
-            g_string_append_unichar(out, c);
-    }
-    g_free(n);
-    g_free(f);
-    return g_string_free(out, FALSE);
-}
+#define fold otter_fold
 
 static const char *
 cached_text(MainWin *mw, const char *msgid)
@@ -426,6 +415,41 @@ selected_root(MainWin *mw)
     return root;
 }
 
+/* «tilde.astronomia  2 temas, 1 con mensajes nuevos» arriba de la lista */
+static void
+update_topics_title(MainWin *mw)
+{
+    const char *q = gtk_entry_get_text(GTK_ENTRY(mw->search));
+    guint       i, shown, unread_topics = 0;
+
+    if (!mw->cur_group) {
+        gtk_label_set_markup(GTK_LABEL(mw->topics_title), _("<b>Topics</b>"));
+        return;
+    }
+    shown = gtk_tree_model_iter_n_children(GTK_TREE_MODEL(mw->tstore), NULL);
+    for (i = 0; mw->topics && i < mw->topics->len; i++)
+        if (topic_unread(mw, mw->topics->pdata[i]))
+            unread_topics++;
+    {
+        gboolean feed = is_feeds(mw->cur_server);
+        char *esc = g_markup_escape_text(group_label(mw->cur_server, mw->cur_group), -1);
+        char *count = feed
+            ? g_strdup_printf(ngettext("%u entry", "%u entries", shown), shown)
+            : g_strdup_printf(ngettext("%u topic", "%u topics", shown), shown);
+        char *rest = feed
+            ? g_strdup_printf(_("%u unread"), unread_topics)
+            : g_strdup_printf(_("%u with new messages"), unread_topics);
+        char *t = g_strdup_printf("<b>%s</b>  <span size=\"small\" foreground=\"#6B7385\">"
+                                  "%s%s, %s</span>", esc, count,
+                                  *q || prefs.unread_only ? _(" shown") : "", rest);
+        gtk_label_set_markup(GTK_LABEL(mw->topics_title), t);
+        g_free(t);
+        g_free(count);
+        g_free(rest);
+        g_free(esc);
+    }
+}
+
 /* Rehace la lista con los temas que pasan el filtro */
 static void
 fill_topics(MainWin *mw, const char *keep_root)
@@ -461,26 +485,7 @@ fill_topics(MainWin *mw, const char *keep_root)
         gtk_tree_selection_select_iter(sel, &keep);
     mw->filling = FALSE;
 
-    if (mw->cur_group) {
-        gboolean feed = is_feeds(mw->cur_server);
-        char *esc = g_markup_escape_text(group_label(mw->cur_server, mw->cur_group), -1);
-        char *count = feed
-            ? g_strdup_printf(ngettext("%u entry", "%u entries", shown), shown)
-            : g_strdup_printf(ngettext("%u topic", "%u topics", shown), shown);
-        char *rest = feed
-            ? g_strdup_printf(_("%u unread"), unread_topics)
-            : g_strdup_printf(_("%u with new messages"), unread_topics);
-        char *t = g_strdup_printf("<b>%s</b>  <span size=\"small\" foreground=\"#6B7385\">"
-                                  "%s%s, %s</span>", esc, count,
-                                  *q || prefs.unread_only ? _(" shown") : "", rest);
-        gtk_label_set_markup(GTK_LABEL(mw->topics_title), t);
-        g_free(t);
-        g_free(count);
-        g_free(rest);
-        g_free(esc);
-    } else {
-        gtk_label_set_markup(GTK_LABEL(mw->topics_title), _("<b>Topics</b>"));
-    }
+    update_topics_title(mw);
     g_free(q);
 }
 
@@ -561,6 +566,7 @@ update_selected_row(MainWin *mw)
     if (t)
         set_topic_row(mw, &it, t);
     g_free(root);
+    update_topics_title(mw);
 }
 
 static void
@@ -1506,12 +1512,221 @@ apply_view_prefs(MainWin *mw)
     fill_topics(mw, threadview_root(mw->tv));
 }
 
+/* ---------- buscar en el tema abierto ---------- */
+
+static void
+find_show(MainWin *mw, gboolean focus)
+{
+    gtk_widget_show(mw->findbar);
+    if (focus) {
+        gtk_widget_grab_focus(mw->find_entry);
+        gtk_editable_select_region(GTK_EDITABLE(mw->find_entry), 0, -1);
+    }
+}
+
+static void
+find_hide(MainWin *mw)
+{
+    gtk_entry_set_text(GTK_ENTRY(mw->find_entry), "");
+    gtk_widget_hide(mw->findbar);
+    g_free(mw->find_synced);
+    mw->find_synced = NULL;
+}
+
+static gboolean
+find_now(gpointer data)
+{
+    MainWin *mw = data;
+    mw->find_timer = 0;
+    threadview_find(mw->tv, gtk_entry_get_text(GTK_ENTRY(mw->find_entry)));
+    return FALSE;
+}
+
+static void
+on_find_changed(GtkWidget *w, MainWin *mw)
+{
+    if (mw->find_timer)
+        g_source_remove(mw->find_timer);
+    mw->find_timer = g_timeout_add(200, find_now, mw);
+}
+
+/* La vista avisa: «3 de 12», o «sin coincidencias» en rojo */
+static void
+on_find_result(ThreadView *tv, int cur, int total, gpointer data)
+{
+    MainWin    *mw = data;
+    const char *q = gtk_entry_get_text(GTK_ENTRY(mw->find_entry));
+    gboolean    none = *q && total == 0 && threadview_root(tv);
+    GdkColor    red;
+    char       *t;
+
+    if (!*q || !threadview_root(tv))
+        t = g_strdup("");
+    else if (!total)
+        t = g_strdup(_("no matches"));
+    else if (cur < 0)
+        t = g_strdup_printf(ngettext("%d match", "%d matches", total), total);
+    else
+        /* TRANSLATORS: «3 de 12» coincidencias, en la barra de estado */
+        t = g_strdup_printf(_("%d of %d"), cur + 1, total);
+    gtk_label_set_text(GTK_LABEL(mw->find_count), t);
+    g_free(t);
+    gdk_color_parse("#F8D7DA", &red);
+    gtk_widget_modify_base(mw->find_entry, GTK_STATE_NORMAL, none ? &red : NULL);
+    gtk_widget_set_sensitive(mw->find_prev, total > 0);
+    gtk_widget_set_sensitive(mw->find_next, total > 0);
+}
+
+static void
+on_find_next(GtkWidget *w, MainWin *mw)
+{
+    if (mw->find_timer) {          /* todavía no se buscó lo último escrito */
+        g_source_remove(mw->find_timer);
+        find_now(mw);
+        return;
+    }
+    if (!gtk_widget_get_visible(mw->findbar)) {
+        find_show(mw, TRUE);
+        return;
+    }
+    threadview_find_step(mw->tv, +1);
+}
+
+static void
+on_find_prev(GtkWidget *w, MainWin *mw)
+{
+    if (mw->find_timer) {
+        g_source_remove(mw->find_timer);
+        find_now(mw);
+    }
+    threadview_find_step(mw->tv, -1);
+}
+
+static void
+on_find_close(GtkWidget *w, MainWin *mw)
+{
+    find_hide(mw);
+    if (mw->find_timer) {
+        g_source_remove(mw->find_timer);
+        mw->find_timer = 0;
+    }
+    threadview_find(mw->tv, NULL);
+}
+
+static gboolean
+on_find_key(GtkWidget *w, GdkEventKey *ev, MainWin *mw)
+{
+    if (ev->keyval == GDK_KEY_Escape) {
+        on_find_close(w, mw);
+        gtk_widget_grab_focus(gtk_bin_get_child(GTK_BIN(threadview_widget(mw->tv))));
+        return TRUE;
+    }
+    if (ev->keyval == GDK_KEY_Return || ev->keyval == GDK_KEY_KP_Enter) {
+        if (ev->state & GDK_SHIFT_MASK)
+            on_find_prev(w, mw);
+        else
+            on_find_next(w, mw);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static void
+on_find_in_topic(GtkWidget *w, MainWin *mw)
+{
+    find_show(mw, TRUE);
+}
+
+/* Busca 'q' en el tema abierto (y en los que se abran) */
+static void
+find_set(MainWin *mw, const char *q)
+{
+    g_signal_handlers_block_by_func(mw->find_entry, on_find_changed, mw);
+    gtk_entry_set_text(GTK_ENTRY(mw->find_entry), q);
+    g_signal_handlers_unblock_by_func(mw->find_entry, on_find_changed, mw);
+    if (mw->find_timer) {
+        g_source_remove(mw->find_timer);
+        mw->find_timer = 0;
+    }
+    if (*q)
+        find_show(mw, FALSE);
+    threadview_find(mw->tv, q);
+}
+
+static void
+show_all_cb(GtkWidget *w, gpointer unused)
+{
+    gtk_widget_show_all(w);
+}
+
+static GtkWidget *
+build_findbar(MainWin *mw)
+{
+    GtkWidget *box = gtk_hbox_new(FALSE, 2), *lbl, *b;
+
+    lbl = gtk_label_new(_("Find in topic:"));
+    gtk_box_pack_start(GTK_BOX(box), lbl, FALSE, FALSE, 4);
+    mw->find_entry = gtk_entry_new();
+    gtk_entry_set_width_chars(GTK_ENTRY(mw->find_entry), 18);
+    gtk_widget_set_tooltip_text(mw->find_entry,
+        _("Find in the open topic (Ctrl+F). Enter or F3: next; Shift+Enter or "
+          "Shift+F3: previous; Esc: close."));
+    g_signal_connect(mw->find_entry, "changed", G_CALLBACK(on_find_changed), mw);
+    g_signal_connect(mw->find_entry, "key-press-event", G_CALLBACK(on_find_key), mw);
+    gtk_box_pack_start(GTK_BOX(box), mw->find_entry, FALSE, FALSE, 0);
+
+    mw->find_prev = gtk_button_new();
+    gtk_button_set_relief(GTK_BUTTON(mw->find_prev), GTK_RELIEF_NONE);
+    gtk_container_add(GTK_CONTAINER(mw->find_prev),
+                      gtk_arrow_new(GTK_ARROW_LEFT, GTK_SHADOW_NONE));
+    gtk_widget_set_tooltip_text(mw->find_prev, _("Previous match (Shift+F3)"));
+    g_signal_connect(mw->find_prev, "clicked", G_CALLBACK(on_find_prev), mw);
+    gtk_box_pack_start(GTK_BOX(box), mw->find_prev, FALSE, FALSE, 0);
+    mw->find_next = gtk_button_new();
+    gtk_button_set_relief(GTK_BUTTON(mw->find_next), GTK_RELIEF_NONE);
+    gtk_container_add(GTK_CONTAINER(mw->find_next),
+                      gtk_arrow_new(GTK_ARROW_RIGHT, GTK_SHADOW_NONE));
+    gtk_widget_set_tooltip_text(mw->find_next, _("Next match (F3)"));
+    g_signal_connect(mw->find_next, "clicked", G_CALLBACK(on_find_next), mw);
+    gtk_box_pack_start(GTK_BOX(box), mw->find_next, FALSE, FALSE, 0);
+
+    mw->find_count = gtk_label_new(NULL);
+    gtk_label_set_width_chars(GTK_LABEL(mw->find_count), 14);
+    gtk_misc_set_alignment(GTK_MISC(mw->find_count), 0, 0.5);
+    gtk_box_pack_start(GTK_BOX(box), mw->find_count, FALSE, FALSE, 4);
+
+    b = gtk_button_new();
+    gtk_button_set_relief(GTK_BUTTON(b), GTK_RELIEF_NONE);
+    gtk_button_set_focus_on_click(GTK_BUTTON(b), FALSE);
+    gtk_container_add(GTK_CONTAINER(b), gtk_image_new_from_stock(GTK_STOCK_CLOSE,
+                                                                 GTK_ICON_SIZE_MENU));
+    gtk_widget_set_tooltip_text(b, _("Stop finding (Esc)"));
+    g_signal_connect(b, "clicked", G_CALLBACK(on_find_close), mw);
+    gtk_box_pack_start(GTK_BOX(box), b, FALSE, FALSE, 0);
+    /* los hijos se ven; la barra, recién con Ctrl+F (no con show_all) */
+    gtk_container_foreach(GTK_CONTAINER(box), show_all_cb, NULL);
+    gtk_widget_set_no_show_all(box, TRUE);
+    return box;
+}
+
 static gboolean
 search_now(gpointer data)
 {
-    MainWin *mw = data;
+    MainWin    *mw = data;
+    const char *q = gtk_entry_get_text(GTK_ENTRY(mw->search));
     mw->search_timer = 0;
     fill_topics(mw, threadview_root(mw->tv));
+    /* lo que se busca en los temas también se resalta en el tema abierto,
+     * salvo que se esté buscando otra cosa ahí */
+    if (*q && (!*gtk_entry_get_text(GTK_ENTRY(mw->find_entry)) ||
+               !g_strcmp0(gtk_entry_get_text(GTK_ENTRY(mw->find_entry)), mw->find_synced))) {
+        find_set(mw, q);
+        g_free(mw->find_synced);
+        mw->find_synced = g_strdup(q);
+    } else if (!*q && mw->find_synced &&
+               !g_strcmp0(gtk_entry_get_text(GTK_ENTRY(mw->find_entry)), mw->find_synced)) {
+        on_find_close(NULL, mw);
+    }
     return FALSE;
 }
 
@@ -1529,6 +1744,55 @@ on_search_in(GtkComboBox *c, MainWin *mw)
     prefs.search_field = gtk_combo_box_get_active(c);
     if (*gtk_entry_get_text(GTK_ENTRY(mw->search)))
         fill_topics(mw, threadview_root(mw->tv));
+}
+
+/* Abre un resultado de la búsqueda general: el grupo, el tema, y lo
+ * buscado resaltado en el tema */
+static void
+open_search_result(const char *sid, const char *group, const char *root, const char *query,
+                   gpointer data)
+{
+    MainWin          *mw = data;
+    GtkTreeIter       it;
+    GtkTreeSelection *sel;
+    GtkTreeModel     *m;
+
+    if (!find_row(mw, sid, group, &it)) {
+        set_status(mw, _("That group or feed is no longer in the list"));
+        return;
+    }
+    if (g_strcmp0(sid, mw->cur_server) || g_strcmp0(group, mw->cur_group))
+        gtk_tree_selection_select_iter(gtk_tree_view_get_selection(GTK_TREE_VIEW(mw->gview)),
+                                       &it);
+    /* que el filtro de temas no lo esconda */
+    if (*gtk_entry_get_text(GTK_ENTRY(mw->search))) {
+        g_signal_handlers_block_by_func(mw->search, on_search_changed, mw);
+        gtk_entry_set_text(GTK_ENTRY(mw->search), "");
+        g_signal_handlers_unblock_by_func(mw->search, on_search_changed, mw);
+    }
+    g_free(mw->find_synced);
+    mw->find_synced = NULL;
+    find_set(mw, query);
+    fill_topics(mw, root);
+    sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(mw->tview));
+    if (gtk_tree_selection_get_selected(sel, &m, &it)) {
+        GtkTreePath *p = gtk_tree_model_get_path(m, &it);
+        gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(mw->tview), p, NULL, TRUE, 0.3, 0);
+        gtk_tree_path_free(p);
+        on_topic_changed(sel, mw);
+    } else {
+        set_status(mw, _("That topic is no longer in the cache"));
+    }
+    gtk_window_present(GTK_WINDOW(mw->window));
+}
+
+static void
+on_global_search(GtkWidget *w, MainWin *mw)
+{
+    const char *q = gtk_entry_get_text(GTK_ENTRY(mw->find_entry));
+    if (!*q)
+        q = gtk_entry_get_text(GTK_ENTRY(mw->search));
+    searchdlg_show(GTK_WINDOW(mw->window), q, open_search_result, mw);
 }
 
 static void
@@ -1881,8 +2145,16 @@ build_menubar(MainWin *mw, GtkAccelGroup *accel)
     add_top(bar, _("_File"), m);
 
     m = gtk_menu_new();
-    add_item(m, GTK_STOCK_FIND, _("_Find Topics"), accel, GDK_KEY_f, GDK_CONTROL_MASK,
+    add_item(m, GTK_STOCK_FIND, _("_Find in Topic"), accel, GDK_KEY_f, GDK_CONTROL_MASK,
+             G_CALLBACK(on_find_in_topic), mw);
+    add_item(m, NULL, _("Find _Next"), accel, GDK_KEY_F3, 0, G_CALLBACK(on_find_next), mw);
+    add_item(m, NULL, _("Find _Previous"), accel, GDK_KEY_F3, GDK_SHIFT_MASK,
+             G_CALLBACK(on_find_prev), mw);
+    add_item(m, NULL, _("Filter _Topics"), accel, GDK_KEY_k, GDK_CONTROL_MASK,
              G_CALLBACK(on_find), mw);
+    add_item(m, GTK_STOCK_FIND, _("Find in _All Groups and Feeds…"), accel, GDK_KEY_f,
+             GDK_CONTROL_MASK | GDK_SHIFT_MASK, G_CALLBACK(on_global_search), mw);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
     add_item(m, GTK_STOCK_MEDIA_NEXT, _("_Next Topic with New Messages"), accel, GDK_KEY_space,
              GDK_CONTROL_MASK, G_CALLBACK(on_next_unread), mw);
     gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
@@ -1964,6 +2236,9 @@ build_toolbar(MainWin *mw)
     mw->tb_read = tool_button(tb, OTTER_STOCK_MARK_READ, _("All Read"),
                               _("Mark the whole group as read (Ctrl+Shift+M)"),
                               G_CALLBACK(on_mark_group_read), mw);
+    tool_button(tb, GTK_STOCK_FIND, _("Search"),
+                _("Find in all groups and feeds (Ctrl+Shift+F)"),
+                G_CALLBACK(on_global_search), mw);
     gtk_toolbar_insert(GTK_TOOLBAR(tb), gtk_separator_tool_item_new(), -1);
     tool_button(tb, OTTER_STOCK_GROUPS, _("Groups"),
                 _("See the server's list of groups and subscribe (Ctrl+G)"),
@@ -2061,7 +2336,7 @@ build_topic_view(MainWin *mw)
                                   GTK_STOCK_CLEAR);
     gtk_entry_set_icon_tooltip_text(GTK_ENTRY(mw->search), GTK_ENTRY_ICON_SECONDARY,
                                     _("Clear the search"));
-    gtk_widget_set_tooltip_text(mw->search, _("Find topics (Ctrl+F). Case "
+    gtk_widget_set_tooltip_text(mw->search, _("Filter topics (Ctrl+K). Case "
                                               "and accents do not matter. "
                                               "“Text” searches the "
                                               "messages already downloaded."));
@@ -2121,7 +2396,11 @@ mainwin_new(void)
     gtk_paned_set_position(GTK_PANED(mw->inner), prefs.pane_topics);
 
     mw->status = gtk_statusbar_new();
+    /* la barra de búsqueda va en la barra de estado, a la derecha */
+    mw->findbar = build_findbar(mw);
+    gtk_box_pack_start(GTK_BOX(mw->status), mw->findbar, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vbox), mw->status, FALSE, FALSE, 0);
+    threadview_set_find_func(mw->tv, on_find_result, mw);
 
     mw->syncing_menu = TRUE;
     gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mw->mi_view[prefs.view]), TRUE);

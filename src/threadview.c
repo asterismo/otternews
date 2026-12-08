@@ -41,6 +41,15 @@ struct _ThreadView {
     GdkCursor       *hand;
     gboolean         hovering;
     gboolean         feed;       /* un canal RSS: sin «Responder» */
+    /* buscar en el tema, como en un navegador */
+    gunichar        *find_q;     /* lo buscado, ya sin tildes ni mayúsculas */
+    glong            find_len;
+    char            *find_fold;  /* lo mismo en UTF-8, para las citas plegadas */
+    GArray          *find_hits;  /* pares de int: desde, hasta (offsets) */
+    int              find_cur;   /* -1 = ninguna */
+    gboolean         find_jump;  /* al dibujar, ir a la primera */
+    ThreadFindFunc   find_func;
+    gpointer         find_data;
 };
 
 /* ====================================================================
@@ -185,6 +194,9 @@ make_tags(ThreadView *tv)
         g_snprintf(name, sizeof name, "depth%d", i);
         gtk_text_buffer_create_tag(b, name, "left-margin", 14 + i * 22, NULL);
     }
+    /* las coincidencias de la búsqueda, como en un navegador */
+    gtk_text_buffer_create_tag(b, "find", "background", "#FFE873", NULL);
+    gtk_text_buffer_create_tag(b, "find-cur", "background", "#FF9632", NULL);
 }
 
 static void
@@ -337,11 +349,36 @@ blank(const char *s)
     return TRUE;
 }
 
+/* ¿Lo buscado está en una cita? Entonces se muestra desplegada. */
+static gboolean
+quote_has_match(ThreadView *tv, char **lines, int from, int to)
+{
+    GString *g;
+    char    *f;
+    gboolean hit;
+    int      i;
+    if (!tv->find_fold)
+        return FALSE;
+    g = g_string_new(NULL);
+    for (i = from; i < to; i++) {
+        g_string_append(g, lines[i]);
+        g_string_append_c(g, '\n');
+    }
+    f = otter_fold(g->str);
+    hit = strstr(f, tv->find_fold) != NULL;
+    g_free(f);
+    g_string_free(g, TRUE);
+    return hit;
+}
+
 static void
 render_quote(ThreadView *tv, const TvPost *p, char **lines, int from, int to, int seg)
 {
     char    *key = g_strdup_printf("%s#%d", p->msgid, seg);
-    gboolean open = tv->expand_all || g_hash_table_contains(tv->expanded, key);
+    gboolean by_hand = g_hash_table_contains(tv->expanded, key);
+    /* desplegada porque tiene algo de lo buscado: sin «plegar», que no haría nada */
+    gboolean by_find = !tv->expand_all && !by_hand && quote_has_match(tv, lines, from, to);
+    gboolean open = tv->expand_all || by_hand || by_find;
     int      n = to - from, show = (n > QUOTE_FOLD && !open) ? QUOTE_SHOW : n, i;
     int      body_from = buf_end_offset(tv);
 
@@ -352,7 +389,7 @@ render_quote(ThreadView *tv, const TvPost *p, char **lines, int from, int to, in
     }
     if (tv->mono)
         apply_from(tv, body_from, "mono");
-    if (n > QUOTE_FOLD && !tv->expand_all) {
+    if (n > QUOTE_FOLD && !tv->expand_all && !by_find) {
         char *t = open ? g_strdup(_("▾ fold the quote\n"))
                        : g_strdup_printf(_("▸ %d more lines of quote\n"), n - show);
         ins_tag(tv, t, action_tag(tv, "fold", key, 0), "fold");
@@ -512,6 +549,128 @@ restore_scroll(gpointer data)
     return FALSE;
 }
 
+/* ====================================================================
+ * Buscar en el tema
+ * ==================================================================== */
+
+/* Pasa un texto a minúsculas y sin tildes, carácter por carácter, y anota
+ * de qué carácter del original viene cada uno (map puede ser NULL) */
+static gunichar *
+fold_chars(const char *text, GArray *map, glong *len)
+{
+    GArray     *out = g_array_new(FALSE, FALSE, sizeof(gunichar));
+    const char *p;
+    int         src = 0;
+
+    for (p = text; *p; p = g_utf8_next_char(p), src++) {
+        gunichar c = g_utf8_get_char(p), dec[G_UNICHAR_MAX_DECOMPOSITION_LENGTH];
+        gsize    n = g_unichar_fully_decompose(c, FALSE, dec, G_N_ELEMENTS(dec)), k;
+        for (k = 0; k < n; k++) {
+            char        u[8], *cf;
+            const char *q;
+            if (g_unichar_type(dec[k]) == G_UNICODE_NON_SPACING_MARK)
+                continue;
+            u[g_unichar_to_utf8(dec[k], u)] = 0;
+            cf = g_utf8_casefold(u, -1);
+            for (q = cf; *q; q = g_utf8_next_char(q)) {
+                gunichar f = g_utf8_get_char(q);
+                g_array_append_val(out, f);
+                if (map)
+                    g_array_append_val(map, src);
+            }
+            g_free(cf);
+        }
+    }
+    *len = out->len;
+    return (gunichar *) g_array_free(out, FALSE);
+}
+
+static void
+find_notify(ThreadView *tv)
+{
+    if (tv->find_func)
+        tv->find_func(tv, tv->find_cur,
+                      tv->find_hits ? (int) tv->find_hits->len / 2 : 0, tv->find_data);
+}
+
+static void
+find_mark_current(ThreadView *tv, gboolean scroll)
+{
+    GtkTextIter  s, e;
+    GtkTextMark *m;
+    int         *h;
+
+    gtk_text_buffer_get_bounds(tv->buf, &s, &e);
+    gtk_text_buffer_remove_tag_by_name(tv->buf, "find-cur", &s, &e);
+    if (tv->find_cur < 0 || !tv->find_hits || !tv->find_hits->len)
+        return;
+    h = &g_array_index(tv->find_hits, int, tv->find_cur * 2);
+    gtk_text_buffer_get_iter_at_offset(tv->buf, &s, h[0]);
+    gtk_text_buffer_get_iter_at_offset(tv->buf, &e, h[1]);
+    gtk_text_buffer_apply_tag_by_name(tv->buf, "find-cur", &s, &e);
+    if (scroll) {
+        m = gtk_text_buffer_get_mark(tv->buf, "find-cur");
+        if (m)
+            gtk_text_buffer_move_mark(tv->buf, m, &s);
+        else
+            m = gtk_text_buffer_create_mark(tv->buf, "find-cur", &s, TRUE);
+        gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(tv->view), m, 0.05, TRUE, 0.0, 0.3);
+    }
+}
+
+/* Marca todas las coincidencias del texto que se ve */
+static void
+find_apply(ThreadView *tv)
+{
+    GtkTextIter  s, e;
+    GArray      *map;
+    gunichar    *txt;
+    glong        n, i;
+    char        *slice;
+    int          old = tv->find_cur;
+
+    if (tv->find_hits)
+        g_array_set_size(tv->find_hits, 0);
+    tv->find_cur = -1;
+    gtk_text_buffer_get_bounds(tv->buf, &s, &e);
+    gtk_text_buffer_remove_tag_by_name(tv->buf, "find", &s, &e);
+    gtk_text_buffer_remove_tag_by_name(tv->buf, "find-cur", &s, &e);
+    if (!tv->find_q || !tv->find_len || !tv->tree)
+        return;
+    if (!tv->find_hits)
+        tv->find_hits = g_array_new(FALSE, FALSE, sizeof(int));
+
+    /* que se vean por encima de los otros colores */
+    {
+        GtkTextTagTable *t = gtk_text_buffer_get_tag_table(tv->buf);
+        int              top = gtk_text_tag_table_get_size(t) - 1;
+        gtk_text_tag_set_priority(gtk_text_tag_table_lookup(t, "find"), top);
+        gtk_text_tag_set_priority(gtk_text_tag_table_lookup(t, "find-cur"), top);
+    }
+    slice = gtk_text_buffer_get_slice(tv->buf, &s, &e, TRUE);
+    map = g_array_new(FALSE, FALSE, sizeof(int));
+    txt = fold_chars(slice, map, &n);
+    for (i = 0; i + tv->find_len <= n; i++) {
+        int a, b;
+        if (memcmp(txt + i, tv->find_q, tv->find_len * sizeof(gunichar)))
+            continue;
+        a = g_array_index(map, int, i);
+        b = g_array_index(map, int, i + tv->find_len - 1) + 1;
+        g_array_append_val(tv->find_hits, a);
+        g_array_append_val(tv->find_hits, b);
+        gtk_text_buffer_get_iter_at_offset(tv->buf, &s, a);
+        gtk_text_buffer_get_iter_at_offset(tv->buf, &e, b);
+        gtk_text_buffer_apply_tag_by_name(tv->buf, "find", &s, &e);
+        i += tv->find_len - 1;
+    }
+    g_free(txt);
+    g_free(slice);
+    g_array_free(map, TRUE);
+    if (tv->find_hits->len && old >= 0)
+        tv->find_cur = MIN(old, (int) tv->find_hits->len / 2 - 1);
+    find_mark_current(tv, FALSE);
+}
+
 static void
 render(ThreadView *tv)
 {
@@ -542,10 +701,13 @@ render(ThreadView *tv)
     ins(tv, "\n", NULL);
     t = tv->feed && tv->tree->len == 1
         ? g_strdup_printf(_("Feed %s\n"), feeds_label(tv->group))
-        : g_strdup_printf("%u %s%s en %s · %s\n", tv->tree->len,
-                        tv->feed ? "entrada" : "mensaje", tv->tree->len == 1 ? "" : "s",
-                        tv->feed ? feeds_label(tv->group) : tv->group,
-                        tv->mode == VIEW_TREE ? _("tree view") : _("conversation by date"));
+        : g_strdup_printf(tv->feed
+                          ? ngettext("%u entry in %s · %s\n", "%u entries in %s · %s\n",
+                                     tv->tree->len)
+                          : ngettext("%u message in %s · %s\n", "%u messages in %s · %s\n",
+                                     tv->tree->len),
+                          tv->tree->len, tv->feed ? feeds_label(tv->group) : tv->group,
+                          tv->mode == VIEW_TREE ? _("tree view") : _("conversation by date"));
     ins(tv, t, "subtitle", NULL);
     g_free(t);
 
@@ -567,8 +729,14 @@ render(ThreadView *tv)
     /* el cursor (invisible) al principio: si no, GTK baja hasta él */
     gtk_text_buffer_get_start_iter(tv->buf, &s);
     gtk_text_buffer_place_cursor(tv->buf, &s);
+    find_apply(tv);
     m = gtk_text_buffer_get_mark(tv->buf, "primer-nuevo");
-    if (tv->scroll_to_new && m) {
+    if (tv->find_jump && tv->find_hits && tv->find_hits->len) {
+        /* se abrió buscando algo: a la primera coincidencia */
+        tv->find_cur = 0;
+        tv->scroll_to_new = FALSE;
+        find_mark_current(tv, TRUE);
+    } else if (tv->scroll_to_new && m) {
         gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(tv->view), m, 0.0, TRUE, 0.0, 0.0);
     } else if (!first_render) {
         ScrollKeep *k = g_new(ScrollKeep, 1);
@@ -580,6 +748,8 @@ render(ThreadView *tv)
     } else {
         gtk_adjustment_set_value(adj, 0);
     }
+    tv->find_jump = FALSE;
+    find_notify(tv);
 }
 
 static gboolean
@@ -788,8 +958,12 @@ threadview_clear(ThreadView *tv, const char *message)
     gtk_text_buffer_get_bounds(tv->buf, &s, &e);
     gtk_text_buffer_delete(tv->buf, &s, &e);
     clear_action_tags(tv);
+    if (tv->find_hits)
+        g_array_set_size(tv->find_hits, 0);
+    tv->find_cur = -1;
     if (message)
         ins(tv, message, "placeholder", NULL);
+    find_notify(tv);
 }
 
 static void
@@ -866,6 +1040,8 @@ threadview_show(ThreadView *tv, const char *server_id, const char *group, const 
     for (i = 0; i < tv->tree->len; i++)
         tv->scroll_to_new |= ((TvPost *) tv->tree->pdata[i])->is_new;
     tv->current = -1;
+    tv->find_cur = -1;
+    tv->find_jump = tv->find_q != NULL;
     gtk_text_buffer_set_text(tv->buf, "", 0);
     render(tv);
 }
@@ -980,4 +1156,58 @@ threadview_header(ThreadView *tv, const char *msgid, const char *name)
 {
     Article *a = g_hash_table_lookup(tv->articles, msgid);
     return a ? article_header(a, name) : NULL;
+}
+
+/* ====================================================================
+ * Buscar en el tema (API)
+ * ==================================================================== */
+
+void
+threadview_set_find_func(ThreadView *tv, ThreadFindFunc func, gpointer data)
+{
+    tv->find_func = func;
+    tv->find_data = data;
+}
+
+void
+threadview_find(ThreadView *tv, const char *query)
+{
+    char *q = g_strstrip(g_strdup(query ? query : ""));
+    g_free(tv->find_q);
+    g_free(tv->find_fold);
+    tv->find_q = NULL;
+    tv->find_fold = NULL;
+    tv->find_len = 0;
+    if (*q) {
+        tv->find_q = fold_chars(q, NULL, &tv->find_len);
+        tv->find_fold = otter_fold(q);
+        if (!tv->find_len) {
+            g_free(tv->find_q);
+            tv->find_q = NULL;
+        }
+    }
+    g_free(q);
+    tv->find_cur = -1;
+    if (!tv->tree) {
+        find_notify(tv);
+        return;
+    }
+    /* se vuelve a dibujar por si hay que desplegar citas */
+    tv->find_jump = tv->find_q != NULL;
+    tv->scroll_to_new = FALSE;
+    render(tv);
+}
+
+void
+threadview_find_step(ThreadView *tv, int dir)
+{
+    int n = tv->find_hits ? (int) tv->find_hits->len / 2 : 0;
+    if (!n)
+        return;
+    if (tv->find_cur < 0)
+        tv->find_cur = dir > 0 ? 0 : n - 1;
+    else
+        tv->find_cur = (tv->find_cur + dir + n) % n;   /* da la vuelta, como un navegador */
+    find_mark_current(tv, TRUE);
+    find_notify(tv);
 }

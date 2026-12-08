@@ -52,6 +52,7 @@ prefs_from_keyfile(GKeyFile *kf, const char *prefix, gboolean window)
     prefs.expand_quotes    = get_int(kf, prefix, "vista", "citas_desplegadas", 0) != 0;
     prefs.monospace        = get_int(kf, prefix, "vista", "ancho_fijo", 0) != 0;
     prefs.search_field     = CLAMP(get_int(kf, prefix, "vista", "buscar_en", 0), 0, 2);
+    prefs.global_search_field = CLAMP(get_int(kf, prefix, "vista", "buscar_todo_en", 2), 0, 2);
     prefs.initial_articles = CLAMP(get_int(kf, prefix, "red", "articulos_iniciales", 300),
                                    10, 100000);
     prefs.refresh_minutes  = CLAMP(get_int(kf, prefix, "red", "actualizar_minutos", 10), 0, 1440);
@@ -74,6 +75,7 @@ prefs_to_keyfile(GKeyFile *kf, const char *prefix, gboolean window)
     set_int(kf, prefix, "vista", "citas_desplegadas", prefs.expand_quotes);
     set_int(kf, prefix, "vista", "ancho_fijo", prefs.monospace);
     set_int(kf, prefix, "vista", "buscar_en", prefs.search_field);
+    set_int(kf, prefix, "vista", "buscar_todo_en", prefs.global_search_field);
     set_int(kf, prefix, "red", "articulos_iniciales", prefs.initial_articles);
     set_int(kf, prefix, "red", "actualizar_minutos", prefs.refresh_minutes);
     set_int(kf, prefix, "red", "dias_cache", prefs.cache_days);
