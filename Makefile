@@ -21,7 +21,7 @@ ALL_CFLAGS = $(CFLAGS) -std=gnu99 -Wall -Wextra -Wno-unused-parameter \
 ALL_LIBS = $(shell pkg-config --libs $(PKGS)) -lm $(LDLIBS)
 
 # Si falta alguna dependencia, avisar claro antes de compilar
-ifeq ($(filter clean dist,$(MAKECMDGOALS)),)
+ifeq ($(filter clean dist icons,$(MAKECMDGOALS)),)
 MISSING := $(shell for p in $(PKGS); do pkg-config --exists $$p || printf '%s ' $$p; done)
 ifneq ($(strip $(MISSING)),)
 $(error Falta: $(MISSING)-- en Slackware 15 viene en la serie l (gtk+2, glib2); en Debian/Ubuntu: libgtk2.0-dev)
@@ -81,13 +81,10 @@ test-server-tls: tests/fake-nntpd tests/fake-cert.pem
 
 # ---- ícono ----
 
-tools/make-icons: tools/make-icons.c
-	$(CC) $(ALL_CFLAGS) -o $@ $< $(ALL_LIBS)
-
-# Regenera el ícono (pixel art en 16 y 24, vectorial en el resto) desde el
-# dibujo de tools/make-icons.c
-icons: tools/make-icons
-	tools/make-icons data/icons
+# Regenera el logo (estilo GNUstep, igual en toda la familia) desde
+# data/icons/make_icons.py; necesita rsvg-convert
+icons:
+	python3 data/icons/make_icons.py
 
 # ---- instalar ----
 
@@ -114,12 +111,12 @@ uninstall:
 	done
 
 clean:
-	rm -f $(OBJ) $(BIN) tests/test-core tests/fake-nntpd tests/fake-cert.pem tools/make-icons
+	rm -f $(OBJ) $(BIN) tests/test-core tests/fake-nntpd tests/fake-cert.pem
 
 VERSION = 0.2.0
 dist: clean
 	mkdir -p /tmp/otternews-$(VERSION)
-	cp -r Makefile README.md COPYING src data slackbuild tests tools /tmp/otternews-$(VERSION)/
+	cp -r Makefile README.md COPYING src data slackbuild tests /tmp/otternews-$(VERSION)/
 	tar -C /tmp -czf otternews-$(VERSION).tar.gz otternews-$(VERSION)
 	rm -rf /tmp/otternews-$(VERSION)
 
