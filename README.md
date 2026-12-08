@@ -231,6 +231,65 @@ comprobarlas:
 pkg-config --modversion gtk+-2.0 gio-2.0 libxml-2.0
 ```
 
+**Debian / Ubuntu**
+
+```sh
+sudo apt install build-essential pkg-config gettext libgtk2.0-dev libxml2-dev \
+    glib-networking ca-certificates
+```
+
+## Instalar
+
+La forma fácil, desde la carpeta del código:
+
+```sh
+./install.sh                  # compila e instala en /usr/local
+./install.sh --deps           # además instala lo que falte (Debian/Ubuntu)
+./install.sh --prefix /usr    # en otro lugar
+./install.sh --jobs 2         # compila de a dos archivos (por defecto, de a uno)
+```
+
+`install.sh` detecta el sistema y revisa las dependencias. Si falta algo,
+dice qué instalar; con `--deps` lo instala solo con `apt` en
+Debian/Ubuntu. En Slackware no hace falta, porque ya viene todo. Pide la
+contraseña de root (con `sudo` o `su`) solo para el paso de instalar.
+
+Queda en el menú, en *Internet*, con su ícono en todos los tamaños.
+
+**A mano, con make**
+
+```sh
+make
+sudo make install             # PREFIX=/usr/local por defecto
+```
+
+**Paquete de Slackware (SlackBuild)**
+
+```sh
+./install.sh --package
+```
+
+Eso usa `slackbuild/build-all.sh`: arma el `.tgz` de
+OtterNews con `slackbuild/otternews.SlackBuild` y lo instala con `upgradepkg`.
+Los paquetes quedan en `/tmp`. El SlackBuild detecta solo si la máquina es
+i586/i686 (32 bits) o x86_64, y también sirve suelto, al estilo
+SlackBuilds.org, con `otternews-0.3.0.tar.gz` en `slackbuild/`.
+
+## Desinstalar
+
+```sh
+./uninstall.sh                # quita lo que instaló install.sh o el paquete
+./uninstall.sh --purge        # además borra tu configuración (pregunta antes)
+```
+
+Si se instaló como paquete de Slackware, `uninstall.sh` usa `removepkg`
+(también se puede correr `removepkg otternews` directamente). Si se instaló a
+mano: `sudo make uninstall`, con el mismo `PREFIX`.
+
+`--purge` borra `~/.config/otternews` y `~/.local/share/otternews`: los
+servidores, las contraseñas guardadas, las suscripciones y la caché. Lo que
+está en los servidores no se toca.
+
 ## Compilar y probar
 
 ```sh
@@ -258,12 +317,7 @@ Las pruebas del núcleo (MIME, fechas, hilos, .newsrc, respaldo, HTML a
 texto, RSS/Atom/OPML y el cliente HTTP contra un servidor de juguete
 propio, con redirecciones, gzip, pedazos y 304) se corren con `make check`.
 
-Instalar: `make install` (prefijo `/usr/local`; se cambia con `PREFIX=/usr`).
-Instala también el lanzador `.desktop` y el ícono en todos los tamaños.
-Para desinstalar: `make uninstall`.
-
-Para hacer un paquete de Slackware: `make dist`, copiar el `.tar.gz` a
-`slackbuild/` y correr `./otternews.SlackBuild` como root.
+Para instalarlo, ver *Instalar* arriba.
 
 ### Dónde guarda cada cosa
 
@@ -343,7 +397,9 @@ y los `.po`.
 ```
 data/            logo (PNG de 16 a 256 px y SVG, dibujado en
                  data/icons/make_icons.py), lanzador .desktop, captura
-slackbuild/      SlackBuild para hacer el paquete .tgz
+install.sh       compila e instala (revisa las dependencias; --deps, --package)
+uninstall.sh     desinstala (make uninstall o removepkg; --purge)
+slackbuild/      SlackBuild para hacer el paquete .tgz, y build-all.sh
 tests/           pruebas del núcleo (make check) y servidor NNTP de juguete,
                  con STARTTLS y SSL/TLS (make test-server-tls)
 src/main.c       arranque
