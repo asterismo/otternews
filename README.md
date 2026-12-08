@@ -10,7 +10,7 @@ nada de binarios, NZB ni descargas grandes, solo conversaciones. Los grupos
 se leen **como un foro**: cada tema con su asunto, quién lo empezó, cuántas
 respuestas tiene y cuándo se movió por última vez.
 
-Licencia: GNU GPL v3 o posterior (ver `COPYING`).
+Licencia: GNU GPL v3 o posterior (ver `COPYING`). Copyright © 2026 Santiago Roland Alvarez (@asterismo).
 
 Es la versión de escritorio de
 [OtterNews para Android](https://github.com/asterismo/otternews-android).

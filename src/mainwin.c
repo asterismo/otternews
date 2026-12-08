@@ -1394,7 +1394,7 @@ on_about(GtkWidget *w, MainWin *mw)
 {
     /* toda la información en el recuadro principal, igual en los cinco
      * programas: sin botones de créditos ni de licencia */
-    char *info = g_strdup_printf("%s\n%s", "Desarrollado por Santiago Roland Alvarez (@asterismo)",
+    char *info = g_strdup_printf("%s\n%s", "Copyright © 2026 Santiago Roland Alvarez (@asterismo)",
                                  "Licencia: GNU GPL versión 3 o posterior");
     gtk_show_about_dialog(GTK_WINDOW(mw->window),
         "program-name", "OtterNews",
