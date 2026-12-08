@@ -11,6 +11,7 @@
 #include <gtk/gtk.h>
 #include <gdk/gdkkeysyms.h>
 #include "mainwin.h"
+#include "tbstyle.h"
 #include "server.h"
 #include "newsrc.h"
 #include "store.h"
@@ -2201,6 +2202,8 @@ build_menubar(MainWin *mw, GtkAccelGroup *accel)
                                     GDK_CONTROL_MASK);
     mw->mi_expand = check_item(m, _("Unfold All _Quotes"), accel, 0, 0);
     mw->mi_mono = check_item(m, _("_Fixed-Width Text"), accel, 0, 0);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), tbstyle_menu_item(accel));   /* Ctrl+Alt+H */
     add_top(bar, _("_View"), m);
 
     m = gtk_menu_new();
@@ -2226,7 +2229,6 @@ build_toolbar(MainWin *mw)
 {
     GtkWidget *tb = gtk_toolbar_new();
 
-    gtk_toolbar_set_style(GTK_TOOLBAR(tb), GTK_TOOLBAR_BOTH);
     tool_button(tb, GTK_STOCK_REFRESH, _("Refresh"),
                 _("Check for new messages in the subscribed groups (F5)"),
                 G_CALLBACK(on_refresh), mw);
@@ -2252,6 +2254,7 @@ build_toolbar(MainWin *mw)
                 _("Add, edit or remove news servers"), G_CALLBACK(on_servers), mw);
     tool_button(tb, OTTER_STOCK_FEED, _("RSS Feed"),
                 _("Add an RSS or Atom feed (Ctrl+L)"), G_CALLBACK(on_add_feed), mw);
+    tbstyle_add(tb);   /* normal o compacta (Ver → Barra de herramientas compacta) */
     return tb;
 }
 
