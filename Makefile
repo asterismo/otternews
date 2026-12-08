@@ -45,6 +45,7 @@ OBJ = $(SRC:.c=.o)
 HDR = $(wildcard src/*.h)
 BIN = otternews
 ICON_SIZES = 16 22 24 32 48 64 128 256
+LOGO_SIZES = 48 64 128 256
 LINGUAS   := $(shell cat po/LINGUAS 2>/dev/null)
 MO         = $(foreach l,$(LINGUAS),locale/$(l)/LC_MESSAGES/otternews.mo)
 MSGFMT    := $(shell command -v msgfmt 2>/dev/null)
@@ -129,6 +130,12 @@ install: all
 	done
 	install -Dm644 data/icons/hicolor/scalable/apps/otternews.svg \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/otternews.svg
+	for s in $(LOGO_SIZES); do \
+		install -Dm644 data/icons/hicolor/$${s}x$${s}/apps/otternews-logo.png \
+			$(DESTDIR)$(DATADIR)/icons/hicolor/$${s}x$${s}/apps/otternews-logo.png; \
+	done
+	install -Dm644 data/icons/hicolor/scalable/apps/otternews-logo.svg \
+		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/otternews-logo.svg
 	for m in $(wildcard locale/*/LC_MESSAGES/otternews.mo); do \
 		l=$${m#locale/}; l=$${l%%/*}; \
 		install -Dm644 $$m $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/otternews.mo; \
@@ -141,9 +148,11 @@ install: all
 uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/$(BIN) \
 		$(DESTDIR)$(DATADIR)/applications/otternews.desktop \
-		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/otternews.svg
+		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/otternews.svg \
+		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/otternews-logo.svg
 	for s in $(ICON_SIZES); do \
-		rm -f $(DESTDIR)$(DATADIR)/icons/hicolor/$${s}x$${s}/apps/otternews.png; \
+		rm -f $(DESTDIR)$(DATADIR)/icons/hicolor/$${s}x$${s}/apps/otternews.png \
+			$(DESTDIR)$(DATADIR)/icons/hicolor/$${s}x$${s}/apps/otternews-logo.png; \
 	done
 	for l in $(LINGUAS); do rm -f $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/otternews.mo; done
 
