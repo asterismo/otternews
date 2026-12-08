@@ -12,6 +12,7 @@
 #include <gtk/gtk.h>
 #include "mainwin.h"
 #include "server.h"
+#include "feeds.h"
 #include "prefs.h"
 #include "icons.h"
 #include "otternews.h"
@@ -27,7 +28,7 @@ main(int argc, char **argv)
 
     setlocale(LC_ALL, "");
     if (argc > 1 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help"))) {
-        g_print("Uso: %s\n\nLector de grupos de noticias (Usenet/NNTP), solo texto.\n"
+        g_print("Uso: %s\n\nLector de grupos de noticias (Usenet/NNTP) y canales RSS/Atom, solo texto.\n"
                 "Configuración en ~/.config/otternews/, caché en ~/.local/share/otternews/.\n",
                 argv[0]);
         return 0;
@@ -48,6 +49,7 @@ main(int argc, char **argv)
 
     prefs_load();
     servers_load();
+    feeds_load();
     mw = mainwin_new();
     mainwin_start(mw);
     gtk_main();

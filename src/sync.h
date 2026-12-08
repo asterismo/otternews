@@ -62,6 +62,22 @@ void      sync_article(const char *server_id, const char *group, const char *msg
                        gint64 number);
 guint     sync_post(const char *server_id, const char *raw);
 
+/* Canales RSS: un hilo aparte (id OTTER_FEEDS_ID) que baja por HTTP.
+ * Al terminar manda SYNC_EV_GROUP con group = id del canal, text = su
+ * título y msgid = su sitio. */
+void      sync_start_feeds(void);
+void      sync_feed(const char *feed_id, const char *url, const char *label);
+
+typedef struct {
+    gboolean  ok;
+    char     *url;      /* la del canal (puede ser otra que la escrita) */
+    char     *title, *site, *error;
+    guint     items;
+} SyncFeedTestResult;
+
+typedef void (*SyncFeedTestFunc)(const SyncFeedTestResult *r, gpointer data);
+void      sync_test_feed(const char *url, SyncFeedTestFunc func, gpointer data);
+
 /* «Probar conexión»: conecta, se autentica y sale, en un hilo aparte */
 typedef struct {
     gboolean  ok;

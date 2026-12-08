@@ -8,6 +8,7 @@
 #include "server.h"
 #include "newsrc.h"
 #include "prefs.h"
+#include "feeds.h"
 #include "otternews.h"
 
 #define BACKUP_ERROR (g_quark_from_static_string("otternews-respaldo"))
@@ -47,6 +48,9 @@ backup_export(const char *path, gboolean with_passwords, GError **err)
         g_free(text);
         g_free(nrg);
     }
+    /* los canales van sin sus marcas de leído: los números de las entradas
+     * son de esta caché y en otra instalación serían otros */
+    feeds_to_keyfile(kf);
     prefs_to_keyfile(kf, PREF_PREFIX, FALSE);
 
     data = g_key_file_to_data(kf, NULL, NULL);
@@ -87,6 +91,8 @@ backup_peek(const char *path, BackupInfo *info, GError **err)
     for (i = 0; groups[i]; i++)
         if (g_str_has_prefix(groups[i], "servidor-"))
             info->servers++;
+        else if (g_str_has_prefix(groups[i], "canal-"))
+            info->feeds++;
     g_strfreev(groups);
     info->passwords = g_key_file_get_boolean(kf, "otternews", "contrasenas", NULL);
     info->date = g_key_file_get_string(kf, "otternews", "fecha", NULL);
@@ -187,6 +193,13 @@ backup_import(const char *path, gboolean with_prefs, guint *added, guint *update
     }
     g_strfreev(groups);
 
+    {
+        guint fu = 0, fa = feeds_merge_keyfile(kf, &fu);
+        *added += fa;
+        *updated += fu;
+        if (fa || fu)
+            feeds_save(NULL);
+    }
     if (with_prefs) {
         prefs_from_keyfile(kf, PREF_PREFIX, FALSE);
         prefs_save();

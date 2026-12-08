@@ -12,6 +12,7 @@
 #define OTTER_STOCK_GROUP     "otter-group"
 #define OTTER_STOCK_MARK_READ "otter-mark-read"
 #define OTTER_STOCK_SERVER    "otter-server"
+#define OTTER_STOCK_FEED      "otter-feed"
 
 void icons_register(void);
 

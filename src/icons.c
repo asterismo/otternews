@@ -191,6 +191,29 @@ draw_server(cairo_t *cr)
     cairo_stroke(cr);
 }
 
+/* el de siempre de los canales: punto y dos ondas sobre un cuadrado naranja */
+static void
+draw_feed(cairo_t *cr)
+{
+    rgb(cr, ORANGE);
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, 18, 6, 3, -M_PI / 2, 0);
+    cairo_arc(cr, 18, 18, 3, 0, M_PI / 2);
+    cairo_arc(cr, 6, 18, 3, M_PI / 2, M_PI);
+    cairo_arc(cr, 6, 6, 3, M_PI, 3 * M_PI / 2);
+    cairo_close_path(cr);
+    cairo_fill(cr);
+    rgb(cr, 0xFFFFFF);
+    cairo_arc(cr, 7.5, 16.5, 1.9, 0, 2 * M_PI);
+    cairo_fill(cr);
+    cairo_set_line_width(cr, 2.2);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    cairo_arc(cr, 6, 18, 6.5, -M_PI / 2, 0);
+    cairo_stroke(cr);
+    cairo_arc(cr, 6, 18, 11, -M_PI / 2, 0);
+    cairo_stroke(cr);
+}
+
 static GdkPixbuf *
 render(DrawFn fn, int size)
 {
@@ -241,6 +264,7 @@ icons_register(void)
         { OTTER_STOCK_GROUP,     draw_group },
         { OTTER_STOCK_MARK_READ, draw_mark_read },
         { OTTER_STOCK_SERVER,    draw_server },
+        { OTTER_STOCK_FEED,      draw_feed },
     };
     static const GtkIconSize sizes[] = {
         GTK_ICON_SIZE_MENU, GTK_ICON_SIZE_SMALL_TOOLBAR, GTK_ICON_SIZE_LARGE_TOOLBAR,

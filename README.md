@@ -4,11 +4,12 @@
 
 *La nutria flota en el río y lee las noticias.*
 
-Lector de grupos de noticias (Usenet/NNTP), escrito en C con GTK+ 2,
-pensado para los servidores chicos y amables del tildeverso. **Solo texto**:
-nada de binarios, NZB ni descargas grandes, solo conversaciones. Los grupos
-se leen **como un foro**: cada tema con su asunto, quién lo empezó, cuántas
-respuestas tiene y cuándo se movió por última vez.
+Lector de grupos de noticias (Usenet/NNTP) y de **canales RSS y Atom**,
+escrito en C con GTK+ 2, pensado para los servidores chicos y amables del
+tildeverso. **Solo texto**: nada de binarios, NZB ni descargas grandes, solo
+conversaciones. Los grupos se leen **como un foro**: cada tema con su
+asunto, quién lo empezó, cuántas respuestas tiene y cuándo se movió por
+última vez. Los canales, en el mismo lugar y de la misma manera.
 
 Licencia: GNU GPL v3 o posterior (ver `COPYING`). Copyright © 2026 Santiago Roland Alvarez (@asterismo).
 
@@ -17,7 +18,7 @@ Es la versión de escritorio de
 
 <p align="center"><img src="data/screenshots/otternews.png" alt="OtterNews con un tema abierto como conversación" width="720"></p>
 
-## Qué hace (versión 0.2.0)
+## Qué hace (versión 0.3.0)
 
 **Tres paneles**, como PelicanMail: servidores y grupos | temas | el tema
 abierto. Los divisores, el tamaño de la ventana, la vista elegida y el
@@ -113,11 +114,34 @@ abierto. Los divisores, el tamaño de la ventana, la vista elegida y el
   (`~/.config/otternews/newsrc-<servidor>`), para llevarlas a otro programa
   o traerlas de uno.
 
+**Canales RSS y Atom**
+- Abajo de los servidores está **Canales RSS**: cada canal se lee como un
+  grupo de solo lectura, con sus entradas como temas, los no leídos, la
+  búsqueda y «Todo leído» igual que en los grupos.
+- **Agregar canal** (`Ctrl+L`, el botón *Canal RSS* o clic derecho en
+  *Canales RSS*): sirve la dirección del canal o la de la **página del
+  sitio**, si anuncia su canal (`<link rel="alternate">`). Sin `https://`
+  escrito se prueba con cifrado y, si no anda, sin cifrar.
+- **RSS 2.0, RSS 1.0 (RDF) y Atom**, con `content:encoded`, `dc:creator`,
+  `xml:base` y contenido XHTML. El HTML de cada entrada **pasa a texto**:
+  párrafos, citas, listas, `[imagen: …]` y los enlaces numerados al pie.
+- Las direcciones `http(s)://` del texto (también en los grupos) se abren
+  con un clic; **Abrir** (`Ctrl+R` en un canal) lleva la entrada al
+  navegador.
+- Se actualizan con los grupos (cada 10 minutos, o `F5`) en un hilo
+  aparte, con pedidos condicionales (ETag / Last-Modified) y gzip: si el
+  canal no cambió, no se baja de nuevo. Se guardan las últimas 500
+  entradas de cada uno.
+- Clic derecho en un canal: actualizar, marcar todo leído, abrir el sitio,
+  **cambiar el nombre** o quitarlo.
+- **Importar y exportar OPML** (*Archivo*), para traer o llevar la lista
+  de canales de otro lector.
+
 **Respaldo de la configuración**
 - *Archivo → Exportar configuración* guarda en un solo archivo de texto
   (permisos 0600) los servidores con sus identidades y certificados
-  aceptados, las suscripciones y marcas de leído de cada uno y las
-  preferencias. Las **contraseñas** van solo si marcás la casilla (quedan
+  aceptados, las suscripciones y marcas de leído de cada uno, los canales
+  RSS y las preferencias. Las **contraseñas** van solo si marcás la casilla (quedan
   en texto plano dentro del archivo).
 - *Archivo → Importar configuración* **no borra nada**: los servidores que
   ya tenés (mismo servidor, puerto y usuario) se actualizan, los demás se
@@ -134,11 +158,12 @@ abierto. Los divisores, el tamaño de la ventana, la vista elegida y el
 | `Ctrl+Enter` | Publicar (al redactar) | `Ctrl+U` | Marcar el tema como no leído |
 | `Ctrl+F` | Buscar temas | `Ctrl+Mayús+M` | Marcar todo el grupo como leído |
 | `Ctrl+G` | Grupos del servidor | `Ctrl+P` | Preferencias |
-| `Ctrl+Q` | Salir | | |
+| `Ctrl+L` | Agregar canal RSS | `Ctrl+Q` | Salir |
 
 Con el botón derecho: sobre un grupo, actualizar, nuevo tema, marcar todo
-como leído o desuscribirse; sobre un tema, responder o marcarlo como leído
-o no leído.
+como leído o desuscribirse; sobre un canal, actualizar, marcar todo leído,
+abrir el sitio, cambiar el nombre o quitarlo; sobre un tema, responder (o
+abrir la entrada) o marcarlo como leído o no leído.
 
 ## Dependencias
 
@@ -147,6 +172,7 @@ o no leído.
 | GTK+ 2 | 2.24 | `gtk+2` (serie l) |
 | GLib/GIO | 2.58 | `glib2` (serie l) |
 | glib-networking | — | `glib-networking` (serie l): SSL/TLS y STARTTLS |
+| libxml2 | 2.9 | `libxml2` (serie l): canales RSS/Atom y OPML |
 | certificados raíz | — | `ca-certificates` (serie n): para verificar los servidores |
 
 Todo viene en la instalación completa de Slackware 15.0, de 32 o 64 bits.
@@ -155,7 +181,7 @@ servidores sin cifrar (el `Makefile` avisa si no lo encuentra). Para
 comprobarlas:
 
 ```sh
-pkg-config --modversion gtk+-2.0 gio-2.0
+pkg-config --modversion gtk+-2.0 gio-2.0 libxml-2.0
 ```
 
 ## Compilar y probar
@@ -181,8 +207,9 @@ cifrado usa un certificado autofirmado que hace `openssl` la primera vez,
 así que OtterNews pide aceptarlo: sirve para probar ese aviso. Lo que se
 publica queda en memoria mientras el servidor corre.
 
-Las pruebas del núcleo (MIME, fechas, hilos, .newsrc y respaldo) se
-corren con `make check`.
+Las pruebas del núcleo (MIME, fechas, hilos, .newsrc, respaldo, HTML a
+texto, RSS/Atom/OPML y el cliente HTTP contra un servidor de juguete
+propio, con redirecciones, gzip, pedazos y 304) se corren con `make check`.
 
 Instalar: `make install` (prefijo `/usr/local`; se cambia con `PREFIX=/usr`).
 Instala también el lanzador `.desktop` y el ícono en todos los tamaños.
@@ -198,7 +225,10 @@ Para hacer un paquete de Slackware: `make dist`, copiar el `.tar.gz` a
 ~/.config/otternews/passwords           contraseñas, permisos 0600
 ~/.config/otternews/newsrc-<servidor>   suscripciones y marcas de leído (.newsrc)
 ~/.config/otternews/otternews.conf      preferencias y estado de la ventana
+~/.config/otternews/feeds.conf          canales RSS (título y dirección)
+~/.config/otternews/newsrc-rss          entradas leídas de los canales
 ~/.local/share/otternews/<servidor>/    caché: lista de grupos, encabezados y mensajes
+~/.local/share/otternews/rss/           caché de los canales
 ```
 
 La caché se puede borrar cuando quieras: se vuelve a bajar.
@@ -220,10 +250,11 @@ los cinco juntos.
 2. ~~Responder y crear temas, MIME, caché, marcas de leído en .newsrc~~ ✔
 3. ~~SSL/TLS y STARTTLS probados de punta a punta, servidores tilde ya
    cargados, exportar e importar la configuración~~ ✔
-4. Importar y exportar el `.newsrc` de otros lectores (tin, slrn)
-5. Marcar temas para seguir, filtro de autores y asuntos (kill-file)
-6. Cancelar y reemplazar mensajes propios (Cancel, Supersedes)
-7. Firmar con OpenPGP, como PelicanMail
+4. ~~Canales RSS y Atom, OPML~~ ✔
+5. Importar y exportar el `.newsrc` de otros lectores (tin, slrn)
+6. Marcar temas para seguir, filtro de autores y asuntos (kill-file)
+7. Cancelar y reemplazar mensajes propios (Cancel, Supersedes)
+8. Firmar con OpenPGP, como PelicanMail
 
 ## Estructura
 
@@ -239,12 +270,18 @@ src/mainwin.c    ventana: menús, barra, servidores y grupos, lista de temas,
 src/threadview.c el tema abierto: conversación o árbol, citas plegadas, firma
 src/compose.c    redactar: tema nuevo o respuesta
 src/serverdlg.c  servidores: lista, alta, edición, «Probar conexión»
+src/feeddlg.c    canales: agregar (con búsqueda), renombrar, quitar, OPML
 src/groupsdlg.c  lista de grupos del servidor, búsqueda y suscripciones
-src/sync.c       un hilo por servidor, cola de trabajos con prioridad
+src/sync.c       un hilo por servidor (y uno para los canales), cola de
+                 trabajos con prioridad
 src/nntp.c       cliente NNTP sobre GIO (TLS, STARTTLS, AUTHINFO, OVER…)
 src/mime.c       encabezados, RFC 2047, QP, base64, charsets, flowed,
                  multipart, fechas, citas y armado del artículo
 src/threader.c   temas a partir de los encabezados (algoritmo de JWZ)
+src/http.c       cliente HTTP/1.1 sobre GIO (TLS, redirecciones, gzip,
+                 chunked, pedidos condicionales)
+src/feed.c       RSS 2.0, RSS 1.0, Atom y OPML con libxml2
+src/feeds.c      lista de canales y entradas guardadas como artículos
 src/store.c      caché en disco
 src/newsrc.c     suscripciones y marcas de leído (.newsrc)
 src/server.c     servidores: servers.conf, passwords, servidores conocidos

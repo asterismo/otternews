@@ -2,13 +2,13 @@
 # Slackware build script for OtterNews (lector de noticias Usenet/NNTP, GTK2)
 # Sirve para Slackware 15.0 de 32 bits (i586/i686) y 64 bits (x86_64).
 #
-# Uso:   ./otternews.SlackBuild   (con otternews-0.2.0.tar.gz en este directorio)
-# Luego: installpkg /tmp/otternews-0.2.0-$ARCH-1_SBo.tgz
+# Uso:   ./otternews.SlackBuild   (con otternews-0.3.0.tar.gz en este directorio)
+# Luego: installpkg /tmp/otternews-0.3.0-$ARCH-1_SBo.tgz
 
 cd $(dirname $0) ; CWD=$(pwd)
 
 PRGNAM=otternews
-VERSION=${VERSION:-0.2.0}
+VERSION=${VERSION:-0.3.0}
 BUILD=${BUILD:-1}
 TAG=${TAG:-_SBo}
 PKGTYPE=${PKGTYPE:-tgz}

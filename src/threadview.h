@@ -62,6 +62,9 @@ const char   *threadview_body(ThreadView *tv, const char *msgid);
 /* Encabezado crudo de un mensaje del tema ya bajado (o NULL) */
 const char   *threadview_header(ThreadView *tv, const char *msgid, const char *name);
 
+/* Abre una dirección en el navegador (gtk_show_uri, o xdg-open/exo-open) */
+gboolean      otter_open_uri(GtkWidget *parent, const char *uri, GError **err);
+
 /* "hoy 21:40", "ayer 09:12", "12 dic 21:40", "3 mar 2024" */
 char         *otter_short_date(gint64 t);
 

@@ -7,6 +7,8 @@
 #include "sync.h"
 #include "nntp.h"
 #include "store.h"
+#include "feeds.h"
+#include "otternews.h"
 
 #define IDLE_LOGOUT  240     /* segundos sin trabajo antes de desconectar */
 #define OVER_CHUNK   500     /* artículos por pedido OVER */
@@ -104,12 +106,12 @@ emit_status(const char *sid, const char *fmt, ...)
  * Trabajos
  * ==================================================================== */
 
-typedef enum { JOB_POST, JOB_ARTICLE, JOB_LIST, JOB_GROUP, JOB_QUIT } JobType;
+typedef enum { JOB_POST, JOB_ARTICLE, JOB_LIST, JOB_GROUP, JOB_FEED, JOB_QUIT } JobType;
 
 typedef struct {
     JobType  type;        /* también es la prioridad: menor = antes */
     guint64  seq;
-    char    *group, *msgid, *raw, *key;
+    char    *group, *msgid, *raw, *key, *url, *label;
     gint64   number;
     int      initial;
     guint    tag;
@@ -130,6 +132,7 @@ typedef struct {
     /* solo los usa el hilo */
     NntpConn       *conn;
     gboolean        failed;        /* credenciales o certificado: esperar datos nuevos */
+    gboolean        feeds;         /* el hilo de los canales RSS: HTTP, sin NNTP */
 } Worker;
 
 static GHashTable *workers;   /* id → Worker* (hilo principal) */
@@ -145,6 +148,8 @@ job_free(Job *j)
         g_free(j->raw);
     }
     g_free(j->key);
+    g_free(j->url);
+    g_free(j->label);
     g_free(j);
 }
 
@@ -408,6 +413,7 @@ emit_job_error(Worker *w, const Job *j, const char *text)
     SyncEvent *ev = ev_new(SYNC_EV_ERROR, w->id);
     if (j->type == JOB_ARTICLE)
         ev->type = SYNC_EV_ARTICLE;
+
     else if (j->type == JOB_POST)
         ev->type = SYNC_EV_POSTED;
     ev->group = g_strdup(j->group);
@@ -416,6 +422,48 @@ emit_job_error(Worker *w, const Job *j, const char *text)
     ev->text = g_strdup(text);
     ev->ok = FALSE;
     emit(ev);
+}
+
+static gboolean
+do_feed(Worker *w, const Job *j, GError **err)
+{
+    FeedResult r;
+    SyncEvent *ev;
+
+    emit_status(w->id, "Actualizando «%s»…", j->label ? j->label : j->group);
+    if (!feeds_fetch(j->group, j->url, &r, err))
+        return FALSE;
+    ev = ev_new(SYNC_EV_GROUP, w->id);
+    ev->group = g_strdup(j->group);
+    ev->low = 1;
+    ev->high = r.high;
+    ev->count = r.added;
+    ev->start = 1;
+    ev->first_time = r.first_time;
+    ev->text = g_strdup(r.title);       /* título del canal */
+    ev->msgid = g_strdup(r.site);       /* y su sitio */
+    ev->ok = TRUE;
+    emit(ev);
+    feed_result_clear(&r);
+    return TRUE;
+}
+
+/* En el hilo de los canales todo está en la caché: no hay nada que bajar */
+static gboolean
+do_feed_article(Worker *w, const Job *j, GError **err)
+{
+    SyncEvent *ev;
+    if (!store_has_article(w->id, j->msgid)) {
+        g_set_error(err, g_quark_from_static_string("otternews-canales"), 1,
+                    "La entrada ya no está en la caché");
+        return FALSE;
+    }
+    ev = ev_new(SYNC_EV_ARTICLE, w->id);
+    ev->group = g_strdup(j->group);
+    ev->msgid = g_strdup(j->msgid);
+    ev->ok = TRUE;
+    emit(ev);
+    return TRUE;
 }
 
 static gpointer
@@ -443,8 +491,13 @@ worker_main(gpointer data)
         w->busy = TRUE;
         g_mutex_unlock(&w->lock);
 
+        if (w->feeds) {
+            ok = j->type == JOB_FEED ? do_feed(w, j, &err)
+               : j->type == JOB_ARTICLE ? do_feed_article(w, j, &err) : TRUE;
+            attempt = 2;
+        }
         /* un reintento si se cayó la conexión en el medio */
-        for (attempt = 0; attempt < 2; attempt++) {
+        for (attempt = w->feeds ? 2 : 0; attempt < 2; attempt++) {
             if (!ensure_conn(w)) {
                 ok = FALSE;
                 break;
@@ -521,6 +574,45 @@ sync_shutdown(void)
     }
 }
 
+static Worker *
+worker_new(const char *id)
+{
+    Worker *w = g_new0(Worker, 1);
+    w->id = g_strdup(id);
+    w->queue = g_async_queue_new_full((GDestroyNotify) job_free);
+    w->pending = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    g_mutex_init(&w->lock);
+    g_hash_table_insert(workers, w->id, w);
+    return w;
+}
+
+void
+sync_start_feeds(void)
+{
+    Worker *w;
+    if (!workers)
+        workers = g_hash_table_new_full(g_str_hash, g_str_equal, NULL,
+                                        (GDestroyNotify) worker_free);
+    if (g_hash_table_contains(workers, OTTER_FEEDS_ID))
+        return;
+    w = worker_new(OTTER_FEEDS_ID);
+    w->feeds = TRUE;
+    w->thread = g_thread_new("otternews-canales", worker_main, w);
+}
+
+void
+sync_feed(const char *feed_id, const char *url, const char *label)
+{
+    Job *j = g_new0(Job, 1);
+    sync_start_feeds();
+    j->type = JOB_FEED;
+    j->group = g_strdup(feed_id);
+    j->url = g_strdup(url);
+    j->label = g_strdup(label);
+    j->key = g_strconcat("f:", feed_id, NULL);
+    push(OTTER_FEEDS_ID, j);
+}
+
 void
 sync_start(const Server *s, const char *password)
 {
@@ -531,12 +623,7 @@ sync_start(const Server *s, const char *password)
                                         (GDestroyNotify) worker_free);
     w = g_hash_table_lookup(workers, s->id);
     if (!w) {
-        w = g_new0(Worker, 1);
-        w->id = g_strdup(s->id);
-        w->queue = g_async_queue_new_full((GDestroyNotify) job_free);
-        w->pending = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
-        g_mutex_init(&w->lock);
-        g_hash_table_insert(workers, w->id, w);
+        w = worker_new(s->id);
         w->thread = g_thread_new("otternews-nntp", worker_main, w);
     }
     g_mutex_lock(&w->lock);
@@ -702,4 +789,52 @@ sync_test_connection(const Server *s, SyncTestFunc func, gpointer data)
     t->func = func;
     t->data = data;
     g_thread_unref(g_thread_new("otternews-prueba", test_thread, t));
+}
+
+/* ====================================================================
+ * Probar un canal (al agregarlo)
+ * ==================================================================== */
+
+typedef struct {
+    char              *url;
+    SyncFeedTestFunc   func;
+    gpointer           data;
+    SyncFeedTestResult r;
+} FeedTest;
+
+static gboolean
+feed_test_done(gpointer data)
+{
+    FeedTest *t = data;
+    t->func(&t->r, t->data);
+    g_free(t->r.url);
+    g_free(t->r.title);
+    g_free(t->r.site);
+    g_free(t->r.error);
+    g_free(t->url);
+    g_free(t);
+    return FALSE;
+}
+
+static gpointer
+feed_test_thread(gpointer data)
+{
+    FeedTest *t = data;
+    GError   *err = NULL;
+    t->r.ok = feeds_probe(t->url, &t->r.url, &t->r.title, &t->r.site, &t->r.items, &err);
+    if (!t->r.ok)
+        t->r.error = g_strdup(err ? err->message : "Error desconocido");
+    g_clear_error(&err);
+    g_idle_add(feed_test_done, t);
+    return NULL;
+}
+
+void
+sync_test_feed(const char *url, SyncFeedTestFunc func, gpointer data)
+{
+    FeedTest *t = g_new0(FeedTest, 1);
+    t->url = g_strdup(url);
+    t->func = func;
+    t->data = data;
+    g_thread_unref(g_thread_new("otternews-canal", feed_test_thread, t));
 }

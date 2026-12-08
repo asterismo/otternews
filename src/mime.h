@@ -24,6 +24,10 @@ char      *mime_encode_words(const char *utf8);
 GBytes    *mime_decode_qp(const char *s, gsize len);
 GBytes    *mime_decode_base64(const char *s, gsize len);
 
+/* HTML a texto plano. Con base_url, los enlaces y las imágenes van
+ * numerados («texto[1]») y listados al final, con direcciones absolutas. */
+char      *mime_html_to_text(const char *html, const char *base_url);
+
 /* RFC 3676: deshace format=flowed */
 char      *mime_unflow(const char *text, gboolean delsp);
 

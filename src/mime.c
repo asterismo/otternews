@@ -830,76 +830,357 @@ ctype_parse(const char *v, CType *c)
  * Cuerpo
  * ==================================================================== */
 
-/* HTML a texto, sin motor web: alcanza para los pocos artículos en HTML */
-static char *
-html_to_text(const char *html)
-{
-    GString    *out = g_string_new(NULL);
-    const char *p = html;
+/* ---------- HTML a texto ----------
+ *
+ * Sin motor web: alcanza para los artículos en HTML y las entradas de los
+ * canales RSS. Párrafos, saltos, listas con «•», citas (<blockquote>) como
+ * líneas con «> » (así se ven como citas), <pre> tal cual, imágenes como
+ * «[imagen: …]» y, si se piden, los enlaces numerados al final.
+ */
 
-    while (*p) {
-        if (*p == '<') {
-            const char *e = strchr(p, '>');
-            char        tag[16];
-            int         k = 0;
-            const char *t = p + 1;
-            if (!e)
-                break;
-            if (*t == '/')
-                t++;
-            while (k < 15 && t < e && g_ascii_isalnum(*t))
-                tag[k++] = g_ascii_tolower(*t++);
-            tag[k] = '\0';
-            if (!strcmp(tag, "br") || !strcmp(tag, "p") || !strcmp(tag, "div") ||
-                !strcmp(tag, "tr") || !strcmp(tag, "li") || !strcmp(tag, "h1") ||
-                !strcmp(tag, "h2") || !strcmp(tag, "h3"))
-                g_string_append_c(out, '\n');
-            if (!strcmp(tag, "style") || !strcmp(tag, "script")) {
-                char *close = g_strdup_printf("</%s", tag);
-                const char *c2 = strstr(e, close);
-                g_free(close);
-                if (c2 && (e = strchr(c2, '>')) == NULL)
-                    break;
+typedef struct {
+    GString    *out;
+    const char *base;
+    gboolean    links_on;
+    GPtrArray  *links;
+    int         bq, pre, skip;
+    gboolean    line_start, space;
+    char       *href;
+    gsize       a_start;
+} H2T;
+
+static const struct { const char *n; const char *v; } html_ents[] = {
+    { "amp", "&" }, { "lt", "<" }, { "gt", ">" }, { "quot", "\"" }, { "apos", "'" },
+    { "nbsp", " " }, { "hellip", "…" }, { "mdash", "—" }, { "ndash", "–" },
+    { "lsquo", "‘" }, { "rsquo", "’" }, { "ldquo", "“" }, { "rdquo", "”" },
+    { "laquo", "«" }, { "raquo", "»" }, { "copy", "©" }, { "reg", "®" }, { "trade", "™" },
+    { "deg", "°" }, { "middot", "·" }, { "bull", "•" }, { "times", "×" }, { "euro", "€" },
+    { "iexcl", "¡" }, { "iquest", "¿" }, { "ordf", "ª" }, { "ordm", "º" }, { "micro", "µ" },
+    { "aacute", "á" }, { "eacute", "é" }, { "iacute", "í" }, { "oacute", "ó" },
+    { "uacute", "ú" }, { "ntilde", "ñ" }, { "uuml", "ü" }, { "Aacute", "Á" },
+    { "Eacute", "É" }, { "Iacute", "Í" }, { "Oacute", "Ó" }, { "Uacute", "Ú" },
+    { "Ntilde", "Ñ" }, { "Uuml", "Ü" }, { "ccedil", "ç" }, { "agrave", "à" },
+    { "egrave", "è" }, { "ouml", "ö" }, { "auml", "ä" }, { "szlig", "ß" },
+};
+
+/* Decodifica la entidad en *p (que empieza con '&'); avanza *p */
+static void
+h2t_entity(const char **p, GString *dst)
+{
+    const char *s = *p + 1, *semi = strchr(s, ';');
+    guint       i;
+
+    if (semi && semi - s <= 10 && semi > s) {
+        if (*s == '#') {
+            gunichar u = (s[1] == 'x' || s[1] == 'X') ? strtoul(s + 2, NULL, 16)
+                                                       : strtoul(s + 1, NULL, 10);
+            if (u && g_unichar_validate(u)) {
+                g_string_append_unichar(dst, u == 0xA0 ? ' ' : u);
+                *p = semi + 1;
+                return;
             }
-            p = e + 1;
-        } else if (*p == '&') {
-            static const struct { const char *n; const char *v; } ents[] = {
-                { "&amp;", "&" }, { "&lt;", "<" }, { "&gt;", ">" }, { "&quot;", "\"" },
-                { "&#39;", "'" }, { "&apos;", "'" }, { "&nbsp;", " " },
-            };
-            guint i;
-            for (i = 0; i < G_N_ELEMENTS(ents); i++)
-                if (!g_ascii_strncasecmp(p, ents[i].n, strlen(ents[i].n))) {
-                    g_string_append(out, ents[i].v);
-                    p += strlen(ents[i].n);
-                    break;
-                }
-            if (i == G_N_ELEMENTS(ents)) {
-                if (p[1] == '#') {
-                    gunichar u = p[2] == 'x' ? strtoul(p + 3, NULL, 16) : strtoul(p + 2, NULL, 10);
-                    const char *sc = strchr(p, ';');
-                    if (u && g_unichar_validate(u) && sc && sc - p < 10) {
-                        g_string_append_unichar(out, u);
-                        p = sc + 1;
-                        continue;
-                    }
-                }
-                g_string_append_c(out, *p++);
-            }
-        } else if (*p == '\n' || *p == '\r') {
-            g_string_append_c(out, ' ');
-            p++;
         } else {
-            g_string_append_c(out, *p++);
+            for (i = 0; i < G_N_ELEMENTS(html_ents); i++)
+                if ((gsize) (semi - s) == strlen(html_ents[i].n) &&
+                    !strncmp(s, html_ents[i].n, semi - s)) {
+                    g_string_append(dst, html_ents[i].v);
+                    *p = semi + 1;
+                    return;
+                }
         }
     }
-    {   /* no más de una línea en blanco seguida */
-        char **l = g_strsplit(out->str, "\n", -1);
+    g_string_append_c(dst, '&');
+    *p += 1;
+}
+
+static void
+h2t_breaks(H2T *h, int n)
+{
+    int   have = 0;
+    gsize i = h->out->len;
+    if (!h->out->len)
+        return;
+    while (i > 0 && h->out->str[i - 1] == '\n' && have < n) {
+        have++;
+        i--;
+    }
+    while (have++ < n)
+        g_string_append_c(h->out, '\n');
+    h->line_start = TRUE;
+    h->space = FALSE;
+}
+
+static void
+h2t_text(H2T *h, const char *t, gsize len)
+{
+    const char *p = t, *end = t + len;
+    while (p < end) {
+        char c = *p;
+        if (!h->pre && (c == ' ' || c == '\t' || c == '\n' || c == '\r')) {
+            if (!h->line_start)
+                h->space = TRUE;
+            p++;
+            continue;
+        }
+        if (h->pre && c == '\n') {
+            g_string_append_c(h->out, '\n');
+            h->line_start = TRUE;
+            p++;
+            continue;
+        }
+        if (h->line_start) {
+            int k;
+            for (k = 0; k < h->bq; k++)
+                g_string_append(h->out, "> ");
+            h->line_start = FALSE;
+        } else if (h->space) {
+            g_string_append_c(h->out, ' ');
+        }
+        h->space = FALSE;
+        if (c == '&') {
+            h2t_entity(&p, h->out);
+            continue;
+        }
+        g_string_append_c(h->out, c);
+        p++;
+    }
+}
+
+static void
+h2t_str(H2T *h, const char *s)
+{
+    h2t_text(h, s, strlen(s));
+}
+
+/* Valor de un atributo dentro de la etiqueta (entre '<' y '>'), decodificado */
+static char *
+h2t_attr(const char *tag, const char *end, const char *name)
+{
+    const char *p = tag;
+    gsize       n = strlen(name);
+
+    while (p < end) {
+        if ((p == tag || g_ascii_isspace(p[-1])) && !g_ascii_strncasecmp(p, name, n)) {
+            const char *q = p + n;
+            while (q < end && g_ascii_isspace(*q))
+                q++;
+            if (q < end && *q == '=') {
+                const char *v, *ve;
+                GString    *out = g_string_new(NULL);
+                q++;
+                while (q < end && g_ascii_isspace(*q))
+                    q++;
+                if (*q == '"' || *q == '\'') {
+                    char quote = *q++;
+                    v = q;
+                    ve = memchr(v, quote, end - v);
+                    if (!ve)
+                        ve = end;
+                } else {
+                    v = q;
+                    for (ve = v; ve < end && !g_ascii_isspace(*ve) && *ve != '>'; ve++)
+                        ;
+                }
+                for (q = v; q < ve; ) {
+                    if (*q == '&')
+                        h2t_entity(&q, out);
+                    else
+                        g_string_append_c(out, *q++);
+                }
+                return g_strstrip(g_string_free(out, FALSE));
+            }
+        }
+        p++;
+    }
+    return NULL;
+}
+
+static char *
+h2t_absolute(H2T *h, char *url)
+{
+    char *r;
+    if (!url || !*url || !h->base || strstr(url, "://") || !g_ascii_strncasecmp(url, "mailto:", 7))
+        return url;
+    r = g_uri_resolve_relative(h->base, url, G_URI_FLAGS_NONE, NULL);
+    if (!r)
+        return url;
+    g_free(url);
+    return r;
+}
+
+static int
+h2t_link(H2T *h, char *url)
+{
+    guint i;
+    for (i = 0; i < h->links->len; i++)
+        if (!strcmp(h->links->pdata[i], url)) {
+            g_free(url);
+            return i + 1;
+        }
+    g_ptr_array_add(h->links, url);
+    return h->links->len;
+}
+
+static gboolean
+tag_is(const char *name, const char *const *list)
+{
+    for (; *list; list++)
+        if (!strcmp(name, *list))
+            return TRUE;
+    return FALSE;
+}
+
+char *
+mime_html_to_text(const char *html, const char *base_url)
+{
+    static const char *const blocks[] = { "p", "div", "h1", "h2", "h3", "h4", "h5", "h6",
+        "ul", "ol", "table", "pre", "section", "article", "figure", "header", "footer",
+        "dl", "address", "center", "aside", "nav", "main", "details", "summary", NULL };
+    static const char *const skips[] = { "script", "style", "head", "title", "noscript",
+        "template", "svg", NULL };
+    H2T         h = { 0 };
+    const char *p = html ? html : "";
+    char       *res;
+
+    h.out = g_string_new(NULL);
+    h.base = base_url;
+    h.links = g_ptr_array_new_with_free_func(g_free);
+    h.line_start = TRUE;
+    h.links_on = base_url != NULL;
+
+    while (*p) {
+        const char *lt = strchr(p, '<'), *gt;
+        char        name[16];
+        int         k = 0;
+        gboolean    closing;
+        const char *t;
+
+        if (!lt) {
+            if (!h.skip)
+                h2t_str(&h, p);
+            break;
+        }
+        if (lt > p && !h.skip)
+            h2t_text(&h, p, lt - p);
+        if (!strncmp(lt, "<!--", 4)) {
+            const char *e = strstr(lt + 4, "-->");
+            p = e ? e + 3 : lt + strlen(lt);
+            continue;
+        }
+        if (!strncmp(lt, "<![CDATA[", 9)) {
+            const char *e = strstr(lt + 9, "]]>");
+            if (!h.skip)
+                h2t_text(&h, lt + 9, (e ? e : lt + strlen(lt)) - (lt + 9));
+            p = e ? e + 3 : lt + strlen(lt);
+            continue;
+        }
+        gt = strchr(lt, '>');
+        if (!gt) {
+            if (!h.skip)
+                h2t_str(&h, lt);
+            break;
+        }
+        t = lt + 1;
+        closing = *t == '/';
+        if (closing)
+            t++;
+        if (!g_ascii_isalpha(*t)) {         /* "<" suelto o <!DOCTYPE>, <?xml> */
+            if (*t != '!' && *t != '?' && !h.skip)
+                h2t_text(&h, lt, 1), p = lt + 1;
+            else
+                p = gt + 1;
+            continue;
+        }
+        while (k < 15 && t < gt && (g_ascii_isalnum(*t)))
+            name[k++] = g_ascii_tolower(*t++);
+        name[k] = '\0';
+        p = gt + 1;
+
+        if (tag_is(name, skips)) {
+            if (gt[-1] != '/')
+                h.skip += closing ? -1 : 1;
+            if (h.skip < 0)
+                h.skip = 0;
+            continue;
+        }
+        if (h.skip)
+            continue;
+
+        if (!strcmp(name, "br")) {
+            g_string_append_c(h.out, '\n');
+            h.line_start = TRUE;
+            h.space = FALSE;
+        } else if (!strcmp(name, "blockquote")) {
+            h2t_breaks(&h, 2);
+            h.bq += closing ? -1 : 1;
+            if (h.bq < 0)
+                h.bq = 0;
+        } else if (!strcmp(name, "pre")) {
+            h2t_breaks(&h, 2);
+            h.pre += closing ? -1 : 1;
+            if (h.pre < 0)
+                h.pre = 0;
+        } else if (tag_is(name, blocks)) {
+            h2t_breaks(&h, 2);
+        } else if (!strcmp(name, "li") || !strcmp(name, "dt") || !strcmp(name, "dd") ||
+                   !strcmp(name, "tr")) {
+            h2t_breaks(&h, 1);
+            if (!closing && !strcmp(name, "li"))
+                h2t_str(&h, "• ");
+        } else if ((!strcmp(name, "td") || !strcmp(name, "th")) && !closing) {
+            h.space = !h.line_start;
+        } else if (!strcmp(name, "hr")) {
+            h2t_breaks(&h, 2);
+            h2t_str(&h, "————");
+            h2t_breaks(&h, 2);
+        } else if (!strcmp(name, "img") && !closing) {
+            char *alt = h2t_attr(lt, gt, "alt");
+            char *src = h2t_attr(lt, gt, "src");
+            char *s = alt && *alt ? g_strdup_printf("[imagen: %s]", alt) : g_strdup("[imagen]");
+            h.space = !h.line_start;
+            h2t_str(&h, s);
+            if (h.links_on && src && *src && !g_str_has_prefix(src, "data:")) {
+                char *r = g_strdup_printf("[%d]", h2t_link(&h, h2t_absolute(&h, src)));
+                h2t_str(&h, r);
+                g_free(r);
+                src = NULL;
+            }
+            g_free(s);
+            g_free(alt);
+            g_free(src);
+        } else if (!strcmp(name, "a")) {
+            if (!closing) {
+                g_free(h.href);
+                h.href = h2t_attr(lt, gt, "href");
+                h.a_start = h.out->len;
+            } else if (h.href) {
+                char *txt = g_strstrip(g_strndup(h.out->str + h.a_start,
+                                                 h.out->len - h.a_start));
+                char *url = h2t_absolute(&h, h.href);
+                h.href = NULL;
+                /* sin número si el texto ya es la dirección, o es un ancla */
+                if (h.links_on && *url && url[0] != '#' && !g_str_has_prefix(url, "javascript:") &&
+                    strcmp(txt, url) != 0 && *txt) {
+                    char *r = g_strdup_printf("[%d]", h2t_link(&h, url));
+                    g_string_append(h.out, r);
+                    g_free(r);
+                } else {
+                    g_free(url);
+                }
+                g_free(txt);
+            }
+        }
+    }
+    g_free(h.href);
+
+    /* sin espacios al final de las líneas ni más de una línea en blanco */
+    {
+        char   **l = g_strsplit(h.out->str, "\n", -1);
         GString *r = g_string_new(NULL);
-        int i, blank = 0;
+        int      i, blank = 0;
         for (i = 0; l[i]; i++) {
-            g_strstrip(l[i]);
-            if (!*l[i]) {
+            g_strchomp(l[i]);
+            if (!*l[i] || !strcmp(l[i], ">")) {
                 if (blank++ || !r->len)
                     continue;
             } else {
@@ -909,8 +1190,22 @@ html_to_text(const char *html)
             g_string_append_c(r, '\n');
         }
         g_strfreev(l);
-        g_string_free(out, TRUE);
-        return g_string_free(r, FALSE);
+        while (r->len && r->str[r->len - 1] == '\n')
+            g_string_truncate(r, r->len - 1);
+        if (h.links->len) {
+            guint j;
+            g_string_append(r, "\n\nEnlaces:");
+            for (j = 0; j < h.links->len; j++)
+                g_string_append_printf(r, "\n[%u] %s", j + 1, (char *) h.links->pdata[j]);
+        }
+        res = g_string_free(r, FALSE);
+    }
+    g_string_free(h.out, TRUE);
+    g_ptr_array_free(h.links, TRUE);
+    {
+        char *v = g_utf8_make_valid(res, -1);
+        g_free(res);
+        return v;
     }
 }
 
@@ -1076,7 +1371,10 @@ decode_entity(GPtrArray *hs, const char *body, gsize len, Decoded *d, int depth)
         *w = '\0';
     }
     if (g_str_equal(ct.type, "text/html")) {
-        char *t = html_to_text(text);
+        /* con Content-Base (las entradas de los canales lo traen) los
+         * enlaces van numerados al final */
+        const char *base = hdr_get(hs, "Content-Base");
+        char       *t = mime_html_to_text(text, base && *base ? base : NULL);
         g_free(text);
         text = t;
     } else {

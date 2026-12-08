@@ -8,7 +8,7 @@ DATADIR ?= $(PREFIX)/share
 DESTDIR ?=
 
 CC      ?= gcc
-PKGS     = gtk+-2.0 gio-2.0
+PKGS     = gtk+-2.0 gio-2.0 libxml-2.0
 CFLAGS  ?= -O2 -g
 # flags propias aparte, para que CFLAGS="..." desde un SlackBuild no las pise.
 # GLIB_VERSION_*: no usar nada más nuevo que la GLib 2.70 de Slackware 15.
@@ -24,7 +24,7 @@ ALL_LIBS = $(shell pkg-config --libs $(PKGS)) -lm $(LDLIBS)
 ifeq ($(filter clean dist icons,$(MAKECMDGOALS)),)
 MISSING := $(shell for p in $(PKGS); do pkg-config --exists $$p || printf '%s ' $$p; done)
 ifneq ($(strip $(MISSING)),)
-$(error Falta: $(MISSING)-- en Slackware 15 viene en la serie l (gtk+2, glib2); en Debian/Ubuntu: libgtk2.0-dev)
+$(error Falta: $(MISSING)-- en Slackware 15 viene en la serie l (gtk+2, glib2, libxml2); en Debian/Ubuntu: libgtk2.0-dev libxml2-dev)
 endif
 # glib-networking no trae .pc: se busca el módulo TLS de GIO. Sin él, solo
 # funcionan los servidores sin cifrar.
@@ -36,7 +36,8 @@ endif
 
 SRC = src/main.c src/mainwin.c src/threadview.c src/compose.c src/serverdlg.c \
       src/groupsdlg.c src/icons.c src/prefs.c src/server.c src/newsrc.c src/backup.c \
-      src/store.c src/sync.c src/nntp.c src/mime.c src/threader.c
+      src/store.c src/sync.c src/nntp.c src/mime.c src/threader.c \
+      src/http.c src/feed.c src/feeds.c src/feeddlg.c
 OBJ = $(SRC:.c=.o)
 HDR = $(wildcard src/*.h)
 BIN = otternews
@@ -52,7 +53,8 @@ src/%.o: src/%.c $(HDR)
 
 # ---- pruebas ----
 
-CORE = src/mime.c src/threader.c src/newsrc.c src/server.c src/prefs.c src/backup.c
+CORE = src/mime.c src/threader.c src/newsrc.c src/server.c src/prefs.c src/backup.c \
+       src/feed.c src/feeds.c src/http.c src/store.c
 
 tests/test-core: tests/test-core.c $(CORE) $(HDR)
 	$(CC) $(ALL_CFLAGS) -o $@ tests/test-core.c $(CORE) $(ALL_LIBS)
@@ -113,7 +115,7 @@ uninstall:
 clean:
 	rm -f $(OBJ) $(BIN) tests/test-core tests/fake-nntpd tests/fake-cert.pem
 
-VERSION = 0.2.0
+VERSION = 0.3.0
 dist: clean
 	mkdir -p /tmp/otternews-$(VERSION)
 	cp -r Makefile README.md COPYING src data slackbuild tests /tmp/otternews-$(VERSION)/

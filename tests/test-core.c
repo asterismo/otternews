@@ -14,6 +14,12 @@
 #include "../src/server.h"
 #include "../src/prefs.h"
 #include "../src/backup.h"
+#include "../src/feed.h"
+#include "../src/feeds.h"
+#include "../src/http.h"
+#include "../src/store.h"
+#include "../src/otternews.h"
+#include <gio/gio.h>
 
 static void
 test_words(void)
@@ -400,6 +406,355 @@ test_backup(void)
     g_free(dir);
 }
 
+static void
+test_html(void)
+{
+    char *t = mime_html_to_text(
+        "<p>Hola <b>mundo</b>,&nbsp;con <a href=\"/nota\">un enlace</a> y "
+        "<a href=\"https://x.org\">https://x.org</a>.</p>"
+        "<blockquote><p>cita uno</p><p>cita dos</p></blockquote>"
+        "<ul><li>uno</li><li>dos</li></ul><img src=\"f.png\" alt=\"Júpiter\">"
+        "<pre>  a\n   b</pre><script>no()</script>&#191;fin&#x3F;",
+        "https://blog.test/2026/");
+    g_assert_cmpstr(t, ==,
+        "Hola mundo, con un enlace[1] y https://x.org.\n\n"
+        "> cita uno\n\n> cita dos\n\n"
+        "• uno\n• dos\n\n[imagen: Júpiter][2]\n\n  a\n   b\n\n¿fin?\n\n"
+        "Enlaces:\n[1] https://blog.test/nota\n[2] https://blog.test/2026/f.png");
+    g_free(t);
+    t = mime_html_to_text("a<br>b<br><br><br>c &amp; <x", NULL);
+    g_assert_cmpstr(t, ==, "a\nb\n\nc & <x");
+    g_free(t);
+}
+
+static void
+test_feeds(void)
+{
+    const char *rss =
+        "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n"
+        "<rss version=\"2.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" "
+        "xmlns:content=\"http://purl.org/rss/1.0/modules/content/\"><channel>"
+        "<title>Bit\xe1" "cora &amp; cielo</title><link>https://b.test/</link>"
+        "<item><title>Saturno &nbsp;en oposici\xf3n</title><link>/saturno</link>"
+        "<guid isPermaLink=\"false\">s1</guid><pubDate>Mon, 07 Dec 2026 23:44:00 GMT</pubDate>"
+        "<dc:creator>Ana</dc:creator><description>corto</description>"
+        "<content:encoded><![CDATA[<p>Texto <b>largo</b></p>]]></content:encoded></item>"
+        "<item><description>Sin t\xedtulo, solo texto plano</description></item>"
+        "</channel></rss>";
+    const char *atom =
+        "<feed xmlns=\"http://www.w3.org/2005/Atom\" xml:base=\"https://a.test/\">"
+        "<title type=\"html\">&lt;b&gt;Atom&lt;/b&gt;</title>"
+        "<link rel=\"self\" href=\"/feed.xml\"/><link href=\"https://a.test/\"/>"
+        "<entry><title>Entrada</title><id>tag:a.test,2026:1</id>"
+        "<link rel=\"alternate\" href=\"posts/1\"/>"
+        "<updated>2026-12-07T23:44:00Z</updated><author><name>Beto</name></author>"
+        "<content type=\"xhtml\"><div xmlns=\"http://www.w3.org/1999/xhtml\"><p>xhtml</p>"
+        "</div></content></entry></feed>";
+    const char *rdf =
+        "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" "
+        "xmlns=\"http://purl.org/rss/1.0/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
+        "<channel rdf:about=\"x\"><title>RDF</title><link>https://r.test/</link></channel>"
+        "<item rdf:about=\"https://r.test/1\"><title>Uno</title><link>https://r.test/1</link>"
+        "<dc:date>2026-12-07T20:44:00-03:00</dc:date></item></rdf:RDF>";
+    const char *page =
+        "<html><head><title>Blog</title><link rel=\"alternate\" "
+        "type=\"application/atom+xml\" href=\"/atom.xml\"></head><body>hola</body></html>";
+    Feed     *f;
+    FeedItem *it;
+    char     *u;
+    GPtrArray *o;
+
+    f = feed_parse(rss, strlen(rss), "https://b.test/rss", NULL);
+    g_assert_nonnull(f);
+    g_assert_cmpstr(f->title, ==, "Bitácora & cielo");
+    g_assert_cmpuint(f->items->len, ==, 2);
+    it = f->items->pdata[0];
+    g_assert_cmpstr(it->title, ==, "Saturno en oposición");
+    g_assert_cmpstr(it->link, ==, "https://b.test/saturno");
+    g_assert_cmpstr(it->guid, ==, "s1");
+    g_assert_cmpstr(it->author, ==, "Ana");
+    g_assert_cmpint(it->date, ==, 1796687040);
+    g_assert_true(it->html);
+    g_assert_nonnull(strstr(it->content, "<b>largo</b>"));
+    it = f->items->pdata[1];
+    g_assert_cmpstr(it->title, ==, "Sin título, solo texto plano");
+    g_assert_false(it->html);
+    g_assert_nonnull(it->guid);
+    feed_free(f);
+
+    f = feed_parse(atom, strlen(atom), "https://a.test/feed.xml", NULL);
+    g_assert_nonnull(f);
+    g_assert_cmpstr(f->title, ==, "Atom");
+    g_assert_cmpstr(f->link, ==, "https://a.test/");
+    it = f->items->pdata[0];
+    g_assert_cmpstr(it->link, ==, "https://a.test/posts/1");
+    g_assert_cmpstr(it->author, ==, "Beto");
+    g_assert_cmpint(it->date, ==, 1796687040);
+    g_assert_true(it->html);
+    g_assert_nonnull(strstr(it->content, "<p>xhtml</p>"));
+    feed_free(f);
+
+    f = feed_parse(rdf, strlen(rdf), NULL, NULL);
+    g_assert_nonnull(f);
+    g_assert_cmpuint(f->items->len, ==, 1);
+    g_assert_cmpint(((FeedItem *) f->items->pdata[0])->date, ==, 1796687040);
+    feed_free(f);
+
+    g_assert_null(feed_parse(page, strlen(page), NULL, NULL));
+    u = feed_discover(page, strlen(page), "https://a.test/blog/");
+    g_assert_cmpstr(u, ==, "https://a.test/atom.xml");
+    g_free(u);
+
+    o = opml_parse("<opml><body><outline text=\"Carpeta\"><outline text=\"A &amp; B\" "
+                   "xmlUrl=\"https://a.test/rss\" htmlUrl=\"https://a.test\"/></outline>"
+                   "</body></opml>", 135, NULL);
+    g_assert_nonnull(o);
+    g_assert_cmpuint(o->len, ==, 1);
+    g_assert_cmpstr(((OpmlEntry *) o->pdata[0])->title, ==, "A & B");
+    u = opml_write(o, "Mis canales");
+    g_ptr_array_free(o, TRUE);
+    o = opml_parse(u, strlen(u), NULL);
+    g_assert_cmpuint(o->len, ==, 1);
+    g_assert_cmpstr(((OpmlEntry *) o->pdata[0])->url, ==, "https://a.test/rss");
+    g_ptr_array_free(o, TRUE);
+    g_free(u);
+}
+
+/* ---- un servidor HTTP de juguete, en un hilo, para los canales ---- */
+
+static int  http_version = 1;        /* cambia el contenido de /feed.xml */
+static int  http_hits;
+
+static const char *
+feed_body(void)
+{
+    return http_version == 1
+        ? "<rss version=\"2.0\"><channel><title>Cielo</title><link>http://s.test/</link>"
+          "<item><title>Dos</title><guid>g2</guid><link>http://s.test/2</link>"
+          "<pubDate>Tue, 08 Dec 2026 01:00:00 GMT</pubDate><description>&lt;p&gt;dos "
+          "&lt;a href=&quot;/x&quot;&gt;enlace&lt;/a&gt;&lt;/p&gt;</description></item>"
+          "<item><title>Uno</title><guid>g1</guid>"
+          "<pubDate>Mon, 07 Dec 2026 01:00:00 GMT</pubDate><description>uno</description>"
+          "</item></channel></rss>"
+        : "<rss version=\"2.0\"><channel><title>Cielo nuevo</title><link>http://s.test/</link>"
+          "<item><title>Tres</title><guid>g3</guid>"
+          "<pubDate>Wed, 09 Dec 2026 01:00:00 GMT</pubDate><description>tres</description></item>"
+          "<item><title>Dos</title><guid>g2</guid>"
+          "<pubDate>Tue, 08 Dec 2026 01:00:00 GMT</pubDate><description>dos</description></item>"
+          "</channel></rss>";
+}
+
+static GBytes *
+gzip_bytes(const char *s)
+{
+    GConverter   *z = G_CONVERTER(g_zlib_compressor_new(G_ZLIB_COMPRESSOR_FORMAT_GZIP, -1));
+    GOutputStream *mem = g_memory_output_stream_new_resizable();
+    GOutputStream *out = g_converter_output_stream_new(mem, z);
+    GBytes       *b;
+    g_output_stream_write_all(out, s, strlen(s), NULL, NULL, NULL);
+    g_output_stream_close(out, NULL, NULL);
+    b = g_memory_output_stream_steal_as_bytes(G_MEMORY_OUTPUT_STREAM(mem));
+    g_object_unref(out);
+    g_object_unref(mem);
+    g_object_unref(z);
+    return b;
+}
+
+static void
+serve(GSocketConnection *c)
+{
+    GInputStream  *in = g_io_stream_get_input_stream(G_IO_STREAM(c));
+    GOutputStream *out = g_io_stream_get_output_stream(G_IO_STREAM(c));
+    GDataInputStream *d = g_data_input_stream_new(in);
+    char    *line, *path = NULL, *inm = NULL;
+    gboolean gz = FALSE;
+    GString *r = g_string_new(NULL);
+
+    g_filter_input_stream_set_close_base_stream(G_FILTER_INPUT_STREAM(d), FALSE);
+    while ((line = g_data_input_stream_read_line(d, NULL, NULL, NULL))) {
+        g_strchomp(line);
+        if (!*line) {
+            g_free(line);
+            break;
+        }
+        if (!path && g_str_has_prefix(line, "GET ")) {
+            char *sp = strchr(line + 4, ' ');
+            path = g_strndup(line + 4, sp ? (gsize) (sp - line - 4) : strlen(line + 4));
+        } else if (!g_ascii_strncasecmp(line, "If-None-Match:", 14)) {
+            inm = g_strstrip(g_strdup(line + 14));
+        } else if (!g_ascii_strncasecmp(line, "Accept-Encoding:", 16)) {
+            gz = strstr(line, "gzip") != NULL;
+        }
+        g_free(line);
+    }
+    http_hits++;
+    if (!g_strcmp0(path, "/feed.xml")) {
+        char *etag = g_strdup_printf("\"v%d\"", http_version);
+        if (!g_strcmp0(inm, etag)) {
+            g_string_printf(r, "HTTP/1.1 304 Not Modified\r\nETag: %s\r\n"
+                            "Connection: close\r\n\r\n", etag);
+            g_output_stream_write_all(out, r->str, r->len, NULL, NULL, NULL);
+        } else {
+            GBytes *b = gz ? gzip_bytes(feed_body()) : g_bytes_new_static(feed_body(),
+                                                                           strlen(feed_body()));
+            g_string_printf(r, "HTTP/1.1 200 OK\r\nContent-Type: application/rss+xml\r\n"
+                            "ETag: %s\r\n%sContent-Length: %" G_GSIZE_FORMAT "\r\n"
+                            "Connection: close\r\n\r\n", etag,
+                            gz ? "Content-Encoding: gzip\r\n" : "", g_bytes_get_size(b));
+            g_output_stream_write_all(out, r->str, r->len, NULL, NULL, NULL);
+            g_output_stream_write_all(out, g_bytes_get_data(b, NULL), g_bytes_get_size(b),
+                                      NULL, NULL, NULL);
+            g_bytes_unref(b);
+        }
+        g_free(etag);
+    } else if (!g_strcmp0(path, "/moved")) {
+        g_string_printf(r, "HTTP/1.1 301 Moved Permanently\r\nLocation: /feed.xml\r\n"
+                        "Content-Length: 0\r\nConnection: close\r\n\r\n");
+        g_output_stream_write_all(out, r->str, r->len, NULL, NULL, NULL);
+    } else if (!g_strcmp0(path, "/blog/")) {
+        const char *h = "<html><head><link rel=\"alternate\" type=\"application/atom+xml\" "
+                        "href=\"../atom.xml\"></head><body>blog</body></html>";
+        g_string_printf(r, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: "
+                        "%" G_GSIZE_FORMAT "\r\nConnection: close\r\n\r\n%s", strlen(h), h);
+        g_output_stream_write_all(out, r->str, r->len, NULL, NULL, NULL);
+    } else if (!g_strcmp0(path, "/atom.xml")) {
+        /* en pedazos (chunked) */
+        const char *p1 = "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Blog</title>",
+                   *p2 = "<entry><id>a1</id><title>Hola</title></entry></feed>";
+        g_string_printf(r, "HTTP/1.1 200 OK\r\nContent-Type: application/atom+xml\r\n"
+                        "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+                        "%zx\r\n%s\r\n%zx\r\n%s\r\n0\r\n\r\n", strlen(p1), p1, strlen(p2), p2);
+        g_output_stream_write_all(out, r->str, r->len, NULL, NULL, NULL);
+    } else {
+        g_string_printf(r, "HTTP/1.1 404 Not Found\r\nContent-Length: 4\r\n"
+                        "Connection: close\r\n\r\nnada");
+        g_output_stream_write_all(out, r->str, r->len, NULL, NULL, NULL);
+    }
+    g_io_stream_close(G_IO_STREAM(c), NULL, NULL);
+    g_object_unref(d);
+    g_string_free(r, TRUE);
+    g_free(path);
+    g_free(inm);
+}
+
+static gpointer
+http_thread(gpointer data)
+{
+    GSocketListener *l = data;
+    GSocketConnection *c;
+    while ((c = g_socket_listener_accept(l, NULL, NULL, NULL))) {
+        serve(c);
+        g_object_unref(c);
+    }
+    return NULL;
+}
+
+static void
+test_feeds_http(void)
+{
+    char            *dir = g_dir_make_tmp("otternews-XXXXXX", NULL);
+    GSocketListener *l = g_socket_listener_new();
+    guint16          port = g_socket_listener_add_any_inet_port(l, NULL, NULL);
+    char            *base, *u, *furl = NULL, *title = NULL, *site = NULL, *raw;
+    guint            n = 0;
+    GError          *err = NULL;
+    FeedResult       r;
+    GPtrArray       *ov;
+    gint64           lo, hi;
+    GBytes          *b;
+    HttpResponse    *hr;
+
+    g_assert_cmpuint(port, >, 0);
+    g_setenv("XDG_DATA_HOME", dir, TRUE);
+    g_thread_unref(g_thread_new("http", http_thread, l));
+    base = g_strdup_printf("http://127.0.0.1:%u", port);
+
+    /* 404 */
+    u = g_strconcat(base, "/nada", NULL);
+    hr = http_get(u, NULL, NULL, NULL, &err);
+    g_assert_null(hr);
+    g_assert_error(err, HTTP_ERROR, 404);
+    g_clear_error(&err);
+    g_free(u);
+
+    /* una página que anuncia el canal; el canal viene en pedazos */
+    u = g_strconcat(base, "/blog/", NULL);
+    g_assert_true(feeds_probe(u, &furl, &title, &site, &n, &err));
+    g_assert_no_error(err);
+    g_assert_true(g_str_has_suffix(furl, "/atom.xml"));
+    g_assert_cmpstr(title, ==, "Blog");
+    g_assert_cmpuint(n, ==, 1);
+    g_free(u); g_free(furl); g_free(title); g_free(site);
+
+    /* redirección y gzip */
+    u = g_strconcat(base, "/moved", NULL);
+    g_assert_true(feeds_probe(u, &furl, &title, &site, &n, &err));
+    g_assert_cmpstr(title, ==, "Cielo");
+    g_assert_cmpuint(n, ==, 2);
+    g_assert_true(g_str_has_suffix(furl, "/feed.xml"));
+    g_free(u); g_free(title); g_free(site);
+
+    /* primera vez: dos entradas, de la más vieja a la más nueva */
+    g_assert_true(feeds_fetch("canal-1", furl, &r, &err));
+    g_assert_no_error(err);
+    g_assert_true(r.first_time);
+    g_assert_cmpint(r.added, ==, 2);
+    g_assert_cmpint(r.high, ==, 2);
+    g_assert_cmpstr(r.title, ==, "Cielo");
+    feed_result_clear(&r);
+    ov = store_load_over(OTTER_FEEDS_ID, "canal-1");
+    g_assert_cmpuint(ov->len, ==, 2);
+    g_assert_cmpstr(((Overview *) ov->pdata[0])->subject, ==, "Uno");
+    g_assert_cmpstr(((Overview *) ov->pdata[1])->subject, ==, "Dos");
+    b = store_load_article(OTTER_FEEDS_ID, ((Overview *) ov->pdata[1])->msgid);
+    g_assert_nonnull(b);
+    {
+        Article *a = article_parse(g_bytes_get_data(b, NULL), g_bytes_get_size(b));
+        g_assert_cmpstr(article_header(a, "X-Link"), ==, "http://s.test/2");
+        /* el HTML pasa a texto, con el enlace al pie */
+        g_assert_nonnull(strstr(a->body, "dos enlace[1]"));
+        g_assert_nonnull(strstr(a->body, "[1] http://s.test/x"));
+        article_free(a);
+    }
+    g_bytes_unref(b);
+    g_ptr_array_free(ov, TRUE);
+
+    /* sin cambios: 304 */
+    g_assert_true(feeds_fetch("canal-1", furl, &r, &err));
+    g_assert_true(r.not_modified);
+    g_assert_cmpint(r.high, ==, 2);
+    feed_result_clear(&r);
+
+    /* una entrada nueva; las conocidas no se repiten */
+    http_version = 2;
+    g_assert_true(feeds_fetch("canal-1", furl, &r, &err));
+    g_assert_false(r.first_time);
+    g_assert_cmpint(r.added, ==, 1);
+    g_assert_cmpint(r.high, ==, 3);
+    g_assert_cmpstr(r.title, ==, "Cielo nuevo");
+    feed_result_clear(&r);
+    g_assert_true(store_get_range(OTTER_FEEDS_ID, "canal-1", &lo, &hi));
+    g_assert_cmpint(lo, ==, 1);
+    g_assert_cmpint(hi, ==, 3);
+    ov = store_load_over(OTTER_FEEDS_ID, "canal-1");
+    g_assert_cmpuint(ov->len, ==, 3);
+    g_assert_cmpstr(((Overview *) ov->pdata[2])->subject, ==, "Tres");
+    g_ptr_array_free(ov, TRUE);
+
+    /* quitar el canal borra su caché */
+    raw = store_group_file(OTTER_FEEDS_ID, "canal-1", "");
+    g_assert_true(g_file_test(raw, G_FILE_TEST_IS_DIR));
+    feeds_add(furl, "Cielo", NULL);
+    feeds_remove("canal-1");
+    g_assert_false(g_file_test(raw, G_FILE_TEST_IS_DIR));
+    g_free(raw);
+
+    g_socket_listener_close(l);
+    g_free(furl);
+    g_free(base);
+    g_free(dir);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -414,5 +769,8 @@ main(int argc, char **argv)
     g_test_add_func("/hilos/jwz", test_threads);
     g_test_add_func("/newsrc/marcas", test_newsrc);
     g_test_add_func("/respaldo/exportar-importar", test_backup);
+    g_test_add_func("/mime/html", test_html);
+    g_test_add_func("/canales/rss-atom-rdf-opml", test_feeds);
+    g_test_add_func("/canales/http", test_feeds_http);
     return g_test_run();
 }

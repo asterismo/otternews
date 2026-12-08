@@ -23,6 +23,8 @@
 #include "groupsdlg.h"
 #include "compose.h"
 #include "backup.h"
+#include "feeds.h"
+#include "feeddlg.h"
 #include "otternews.h"
 
 enum { G_ICON, G_MARKUP, G_SERVER, G_GROUP, G_UNREAD, G_N };
@@ -49,6 +51,10 @@ struct _MainWin {
 };
 
 static void refresh_group_counts(MainWin *mw, const char *sid, const char *group);
+static void fill_tree(MainWin *mw);
+static void fill_topics(MainWin *mw, const char *keep_root);
+static void info_box(MainWin *mw, GtkMessageType type, const char *primary,
+                     const char *secondary);
 static void load_topics(MainWin *mw, gboolean keep_selection);
 static void update_actions(MainWin *mw);
 
@@ -67,6 +73,30 @@ set_status(MainWin *mw, const char *fmt, ...)
     gtk_statusbar_pop(GTK_STATUSBAR(mw->status), 0);
     gtk_statusbar_push(GTK_STATUSBAR(mw->status), 0, s);
     g_free(s);
+}
+
+static gboolean
+is_feeds(const char *sid)
+{
+    return !g_strcmp0(sid, OTTER_FEEDS_ID);
+}
+
+/* El nombre de un grupo para mostrar: el título, si es un canal */
+static const char *
+group_label(const char *sid, const char *group)
+{
+    return is_feeds(sid) ? feeds_label(group) : group;
+}
+
+static void
+sync_feeds(MainWin *mw)
+{
+    GPtrArray *a = feeds_get();
+    guint      i;
+    for (i = 0; i < a->len; i++) {
+        FeedConf *f = a->pdata[i];
+        sync_feed(f->id, f->url, f->title);
+    }
 }
 
 static const char *
@@ -101,6 +131,7 @@ sync_all(MainWin *mw)
             start_server(mw, a->pdata[i]);
         sync_subscribed(mw, a->pdata[i]);
     }
+    sync_feeds(mw);
 }
 
 static Server *
@@ -128,9 +159,9 @@ group_unread(const char *sid, const char *group, gboolean *known)
 }
 
 static char *
-group_markup(const char *group, gint64 unread)
+group_markup(const char *sid, const char *group, gint64 unread)
 {
-    char *esc = g_markup_escape_text(group, -1), *m;
+    char *esc = g_markup_escape_text(group_label(sid, group), -1), *m;
     if (unread > 0)
         m = g_strdup_printf("<b>%s</b> <span foreground=\"" OTTER_RIVER "\">(%" G_GINT64_FORMAT
                             ")</span>", esc, unread);
@@ -186,7 +217,7 @@ refresh_group_counts(MainWin *mw, const char *sid, const char *group)
     if (!find_row(mw, sid, group, &it))
         return;
     n = group_unread(sid, group, NULL);
-    m = group_markup(group, n);
+    m = group_markup(sid, group, n);
     gtk_tree_store_set(mw->gstore, &it, G_MARKUP, m, G_UNREAD, (int) MIN(n, G_MAXINT), -1);
     g_free(m);
 }
@@ -215,10 +246,29 @@ fill_tree(MainWin *mw)
         for (k = 0; k < subs->len; k++) {
             const char *grp = subs->pdata[k];
             gint64      n = group_unread(s->id, grp, NULL);
-            m = group_markup(grp, n);
+            m = group_markup(s->id, grp, n);
             gtk_tree_store_append(mw->gstore, &g, &srv);
             gtk_tree_store_set(mw->gstore, &g, G_ICON, OTTER_STOCK_GROUP, G_MARKUP, m,
                                G_SERVER, s->id, G_GROUP, grp,
+                               G_UNREAD, (int) MIN(n, G_MAXINT), -1);
+            g_free(m);
+        }
+    }
+    /* los canales RSS, siempre al final */
+    {
+        GPtrArray  *fa = feeds_get();
+        GtkTreeIter top, g;
+        gtk_tree_store_append(mw->gstore, &top, NULL);
+        gtk_tree_store_set(mw->gstore, &top, G_ICON, OTTER_STOCK_FEED,
+                           G_MARKUP, "<b>Canales RSS</b>", G_SERVER, OTTER_FEEDS_ID,
+                           G_GROUP, NULL, G_UNREAD, 0, -1);
+        for (k = 0; k < fa->len; k++) {
+            FeedConf *f = fa->pdata[k];
+            gint64    n = group_unread(OTTER_FEEDS_ID, f->id, NULL);
+            char     *m = group_markup(OTTER_FEEDS_ID, f->id, n);
+            gtk_tree_store_append(mw->gstore, &g, &top);
+            gtk_tree_store_set(mw->gstore, &g, G_ICON, OTTER_STOCK_FEED, G_MARKUP, m,
+                               G_SERVER, OTTER_FEEDS_ID, G_GROUP, f->id,
                                G_UNREAD, (int) MIN(n, G_MAXINT), -1);
             g_free(m);
         }
@@ -328,16 +378,24 @@ set_topic_row(MainWin *mw, GtkTreeIter *it, const Topic *t)
     int   unread = topic_unread(mw, t), replies = (int) t->tree->len - 1;
     char *last = otter_short_date(t->last);
     char *news = unread ? g_strdup_printf("%d", unread) : g_strdup("");
-    char *tip = g_markup_printf_escaped("<b>%s</b>\nIniciado por %s · %u mensaje%s",
-                                        t->subject, t->starter->from, t->tree->len,
-                                        t->tree->len == 1 ? "" : "s");
+    char *tip = is_feeds(mw->cur_server)
+        ? g_markup_printf_escaped("<b>%s</b>\n%s", t->subject, t->starter->from)
+        : g_markup_printf_escaped("<b>%s</b>\nIniciado por %s · %u mensaje%s",
+                                  t->subject, t->starter->from, t->tree->len,
+                                  t->tree->len == 1 ? "" : "s");
     char *resp = replies == 0 ? g_strdup("sin respuestas")
                : g_strdup_printf("%d respuesta%s", replies, replies == 1 ? "" : "s");
-    /* dos líneas, como en un foro: el asunto y debajo autor, respuestas y fecha */
-    char *markup = g_markup_printf_escaped(
-        unread ? "<b>%s</b>\n<span size=\"small\" foreground=\"#6B7385\">%s · %s · %s</span>"
-               : "%s\n<span size=\"small\" foreground=\"#6B7385\">%s · %s · %s</span>",
-        t->subject, t->starter->author, resp, last);
+    /* dos líneas, como en un foro: el asunto y debajo autor, respuestas y fecha
+     * (en un canal no hay respuestas: autor y fecha) */
+    char *markup = is_feeds(mw->cur_server) && replies == 0
+        ? g_markup_printf_escaped(
+            unread ? "<b>%s</b>\n<span size=\"small\" foreground=\"#6B7385\">%s · %s</span>"
+                   : "%s\n<span size=\"small\" foreground=\"#6B7385\">%s · %s</span>",
+            t->subject, t->starter->author, last)
+        : g_markup_printf_escaped(
+            unread ? "<b>%s</b>\n<span size=\"small\" foreground=\"#6B7385\">%s · %s · %s</span>"
+                   : "%s\n<span size=\"small\" foreground=\"#6B7385\">%s · %s · %s</span>",
+            t->subject, t->starter->author, resp, last);
 
     gtk_list_store_set(mw->tstore, it,
                        T_MARKUP, markup,
@@ -402,11 +460,13 @@ fill_topics(MainWin *mw, const char *keep_root)
     mw->filling = FALSE;
 
     if (mw->cur_group) {
-        char *esc = g_markup_escape_text(mw->cur_group, -1);
+        gboolean feed = is_feeds(mw->cur_server);
+        char *esc = g_markup_escape_text(group_label(mw->cur_server, mw->cur_group), -1);
         char *t = g_strdup_printf("<b>%s</b>  <span size=\"small\" foreground=\"#6B7385\">"
-                                  "%u tema%s%s, %u con mensajes nuevos</span>", esc,
-                                  shown, shown == 1 ? "" : "s",
-                                  *q || prefs.unread_only ? " a la vista" : "", unread_topics);
+                                  "%u %s%s%s, %u %s</span>", esc,
+                                  shown, feed ? "entrada" : "tema", shown == 1 ? "" : "s",
+                                  *q || prefs.unread_only ? " a la vista" : "", unread_topics,
+                                  feed ? "sin leer" : "con mensajes nuevos");
         gtk_label_set_markup(GTK_LABEL(mw->topics_title), t);
         g_free(t);
         g_free(esc);
@@ -552,7 +612,23 @@ open_group(MainWin *mw, const char *sid, const char *group)
         gtk_entry_set_text(GTK_ENTRY(mw->search), "");
         load_topics(mw, FALSE);
     }
-    if (group) {
+    if (is_feeds(sid)) {
+        FeedConf *f = feeds_find(group);
+        if (f) {
+            if (!same)
+                threadview_clear(mw->tv, mw->topics && mw->topics->len
+                                 ? "Elegí una entrada de la lista."
+                                 : "Bajando el canal…");
+            sync_feed(f->id, f->url, f->title);
+        } else {
+            threadview_clear(mw->tv,
+                "Canales RSS y Atom\n\nLas novedades de sitios, blogs y foros que tienen "
+                "canal se leen acá igual que los grupos: cada entrada es un tema.\n\n"
+                "Para agregar uno: clic derecho en «Canales RSS» → «Agregar canal…» "
+                "(sirve la dirección del canal o la de la página que lo anuncia). "
+                "También se puede importar una lista OPML desde el menú Archivo.");
+        }
+    } else if (group) {
         Server *s = servers_find(sid);
         if (!same)
             threadview_clear(mw->tv, mw->topics && mw->topics->len
@@ -717,7 +793,8 @@ on_sync_event(const SyncEvent *ev, gpointer data)
 {
     MainWin *mw = data;
     Server  *s = servers_find(ev->server);
-    const char *label = s ? server_label(s) : ev->server;
+    const char *label = s ? server_label(s)
+                      : is_feeds(ev->server) ? "Canales RSS" : ev->server;
 
     switch (ev->type) {
     case SYNC_EV_STATUS:
@@ -728,7 +805,7 @@ on_sync_event(const SyncEvent *ev, gpointer data)
         break;
     case SYNC_EV_ERROR:
         if (ev->group)
-            set_status(mw, "%s, %s: %s", label, ev->group, ev->text);
+            set_status(mw, "%s, %s: %s", label, group_label(ev->server, ev->group), ev->text);
         else
             set_status(mw, "%s: %s", label, ev->text);
         if (ev->group && !g_strcmp0(ev->server, mw->cur_server) &&
@@ -754,6 +831,26 @@ on_sync_event(const SyncEvent *ev, gpointer data)
         break;
     case SYNC_EV_GROUP: {
         Newsrc *nr = newsrc_get(ev->server);
+        if (is_feeds(ev->server)) {
+            /* el canal dice cómo se llama y cuál es su sitio */
+            FeedConf *f = feeds_find(ev->group);
+            gboolean  changed = FALSE;
+            if (f && f->title_auto && ev->text && *ev->text && g_strcmp0(f->title, ev->text)) {
+                g_free(f->title);
+                f->title = g_strdup(ev->text);
+                changed = TRUE;
+            }
+            if (f && ev->msgid && *ev->msgid && g_strcmp0(f->site, ev->msgid)) {
+                g_free(f->site);
+                f->site = g_strdup(ev->msgid);
+                changed = TRUE;
+            }
+            if (changed) {
+                feeds_save(NULL);
+                if (!g_strcmp0(ev->group, mw->cur_group) && is_feeds(mw->cur_server))
+                    fill_topics(mw, threadview_root(mw->tv));
+            }
+        }
         char   *key = g_strconcat(ev->server, "\n", ev->group, NULL);
         /* la primera vez solo se bajan los últimos: lo anterior cuenta como leído */
         if (ev->first_time && !newsrc_has_marks(nr, ev->group) && ev->start > 1)
@@ -769,14 +866,17 @@ on_sync_event(const SyncEvent *ev, gpointer data)
                 load_topics(mw, TRUE);
             if (!threadview_root(mw->tv))
                 threadview_clear(mw->tv, mw->topics && mw->topics->len
-                                 ? "Elegí un tema de la lista."
-                                 : "Este grupo todavía no tiene mensajes.");
+                                 ? (is_feeds(ev->server) ? "Elegí una entrada de la lista."
+                                                         : "Elegí un tema de la lista.")
+                                 : (is_feeds(ev->server) ? "Este canal no tiene entradas."
+                                                         : "Este grupo todavía no tiene mensajes."));
         }
         refresh_group_counts(mw, ev->server, ev->group);
         if (ev->count > 0)
-            set_status(mw, "%s: %" G_GINT64_FORMAT " mensaje%s nuevo%s en %s", label,
-                       ev->count, ev->count == 1 ? "" : "s", ev->count == 1 ? "" : "s",
-                       ev->group);
+            set_status(mw, "%s: %" G_GINT64_FORMAT " %s%s %s%s en %s", label,
+                       ev->count, is_feeds(ev->server) ? "entrada" : "mensaje",
+                       ev->count == 1 ? "" : "s", is_feeds(ev->server) ? "nueva" : "nuevo",
+                       ev->count == 1 ? "" : "s", group_label(ev->server, ev->group));
         break;
     }
     case SYNC_EV_ARTICLE:
@@ -802,18 +902,26 @@ update_actions(MainWin *mw)
 {
     gboolean has_group = mw->cur_group != NULL;
     gboolean has_topic = threadview_current(mw->tv) != NULL;
-    gtk_widget_set_sensitive(mw->tb_new, has_group);
-    gtk_widget_set_sensitive(mw->mi_new, has_group);
+    gboolean feed = is_feeds(mw->cur_server);
+    /* en un canal no se escribe: «Responder» abre la entrada en el navegador */
+    gtk_widget_set_sensitive(mw->tb_new, has_group && !feed);
+    gtk_widget_set_sensitive(mw->mi_new, has_group && !feed);
     gtk_widget_set_sensitive(mw->tb_reply, has_topic);
     gtk_widget_set_sensitive(mw->mi_reply, has_topic);
+    gtk_tool_button_set_label(GTK_TOOL_BUTTON(mw->tb_reply), feed ? "Abrir" : "Responder");
+    gtk_tool_button_set_stock_id(GTK_TOOL_BUTTON(mw->tb_reply),
+                                 feed ? GTK_STOCK_JUMP_TO : OTTER_STOCK_REPLY);
+    gtk_widget_set_tooltip_text(mw->tb_reply, feed
+        ? "Abrir la entrada en el navegador (Ctrl+R)"
+        : "Responder al mensaje marcado, o al último del tema (Ctrl+R)");
     gtk_widget_set_sensitive(mw->tb_read, has_group);
 }
 
 static void
 on_refresh(GtkWidget *w, MainWin *mw)
 {
-    if (!servers_get()->len) {
-        set_status(mw, "No hay servidores: agregá uno en Editar → Servidores.");
+    if (!servers_get()->len && !feeds_get()->len) {
+        set_status(mw, "No hay servidores ni canales: agregá uno en el menú Editar.");
         return;
     }
     sync_all(mw);
@@ -955,10 +1063,29 @@ on_reply_link(ThreadView *tv, const TvPost *p, gpointer data)
 }
 
 static void
+open_link(MainWin *mw, const char *uri)
+{
+    GError *e = NULL;
+    if (!uri || !*uri) {
+        set_status(mw, "Esta entrada no tiene enlace");
+        return;
+    }
+    if (otter_open_uri(mw->window, uri, &e))
+        set_status(mw, "Abriendo %s", uri);
+    else
+        info_box(mw, GTK_MESSAGE_WARNING, "No se pudo abrir el navegador", e ? e->message : uri);
+    g_clear_error(&e);
+}
+
+static void
 on_reply(GtkWidget *w, MainWin *mw)
 {
     const TvPost *p = threadview_current(mw->tv);
-    if (p)
+    if (!p)
+        return;
+    if (is_feeds(threadview_server(mw->tv)))
+        open_link(mw, threadview_header(mw->tv, p->msgid, "X-Link"));
+    else
         reply_to(mw, p);
 }
 
@@ -1113,9 +1240,9 @@ on_export(GtkWidget *w, MainWin *mw)
     char      *name = g_date_time_format(now, "otternews-respaldo-%Y-%m-%d.conf");
 
     g_date_time_unref(now);
-    if (!servers_get()->len) {
+    if (!servers_get()->len && !feeds_get()->len) {
         info_box(mw, GTK_MESSAGE_INFO, "No hay nada que exportar todavía",
-                 "Primero agregá un servidor.");
+                 "Primero agregá un servidor o un canal.");
         g_free(name);
         return;
     }
@@ -1138,9 +1265,10 @@ on_export(GtkWidget *w, MainWin *mw)
         prefs_save();
         if (backup_export(path, with_pw, &err)) {
             char *t = g_strdup_printf("Se guardaron %u servidor%s con sus identidades, "
-                                      "suscripciones y marcas de leído, y las "
+                                      "suscripciones y marcas de leído, %u canal%s RSS y las "
                                       "preferencias%s.\n\n%s", servers_get()->len,
                                       servers_get()->len == 1 ? "" : "es",
+                                      feeds_get()->len, feeds_get()->len == 1 ? "" : "es",
                                       with_pw ? ", con las contraseñas" : " (sin contraseñas)",
                                       path);
             info_box(mw, GTK_MESSAGE_INFO, "Configuración exportada", t);
@@ -1197,11 +1325,11 @@ on_import(GtkWidget *w, MainWin *mw)
                                GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
                                "¿Importar este respaldo?");
     gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
-        "Respaldo%s%s con %u servidor%s, %s.\n\nNo se borra nada: los servidores que ya "
+        "Respaldo%s%s con %u servidor%s y %u canal%s RSS, %s.\n\nNo se borra nada: los servidores que ya "
         "tenés (mismo servidor, puerto y usuario) se actualizan, los demás se agregan, y "
         "las suscripciones y marcas de leído se juntan con las que ya había.",
         info.date ? " del " : "", info.date ? info.date : "", info.servers,
-        info.servers == 1 ? "" : "es",
+        info.servers == 1 ? "" : "es", info.feeds, info.feeds == 1 ? "" : "es",
         info.passwords ? "con contraseñas" : "sin contraseñas");
     with_prefs = gtk_check_button_new_with_mnemonic("Usar también sus _preferencias "
                                                     "(vista, red, redacción)");
@@ -1233,8 +1361,9 @@ on_import(GtkWidget *w, MainWin *mw)
     on_servers_changed(NULL, mw);
     sync_all(mw);
     restart_refresh_timer(mw);
-    set_status(mw, "Respaldo importado: %u servidor%s nuevo%s, %u actualizado%s", added,
-               added == 1 ? "" : "es", added == 1 ? "" : "s", updated, updated == 1 ? "" : "s");
+    set_status(mw, "Respaldo importado: %u servidor%s o canal%s nuevo%s, %u actualizado%s",
+               added, added == 1 ? "" : "es", added == 1 ? "" : "es", added == 1 ? "" : "s",
+               updated, updated == 1 ? "" : "s");
     g_free(path);
 }
 
@@ -1453,6 +1582,108 @@ popup_item(GtkWidget *menu, const char *stock, const char *label, GCallback cb, 
     return it;
 }
 
+/* ---------- canales ---------- */
+
+static void
+select_row(MainWin *mw, const char *sid, const char *group)
+{
+    GtkTreeIter it;
+    if (find_row(mw, sid, group, &it))
+        gtk_tree_selection_select_iter(gtk_tree_view_get_selection(GTK_TREE_VIEW(mw->gview)),
+                                       &it);
+}
+
+static void
+on_add_feed(GtkWidget *w, MainWin *mw)
+{
+    FeedConf *f = feeddlg_add(GTK_WINDOW(mw->window));
+    if (!f)
+        return;
+    fill_tree(mw);
+    select_row(mw, OTTER_FEEDS_ID, f->id);   /* lo abre y lo baja */
+}
+
+static void
+on_refresh_feed(GtkWidget *w, MainWin *mw)
+{
+    FeedConf *f = is_feeds(mw->cur_server) ? feeds_find(mw->cur_group) : NULL;
+    if (f)
+        sync_feed(f->id, f->url, f->title);
+    else
+        sync_feeds(mw);
+}
+
+static void
+on_feed_site(GtkWidget *w, MainWin *mw)
+{
+    FeedConf *f = feeds_find(mw->cur_group);
+    if (f)
+        open_link(mw, f->site ? f->site : f->url);
+}
+
+static void
+on_rename_feed(GtkWidget *w, MainWin *mw)
+{
+    FeedConf *f = feeds_find(mw->cur_group);
+    if (f && feeddlg_rename(GTK_WINDOW(mw->window), f)) {
+        refresh_group_counts(mw, OTTER_FEEDS_ID, f->id);
+        fill_topics(mw, threadview_root(mw->tv));
+        if (f->title_auto)
+            sync_feed(f->id, f->url, f->title);
+    }
+}
+
+static void
+on_remove_feed(GtkWidget *w, MainWin *mw)
+{
+    FeedConf *f = feeds_find(mw->cur_group);
+    if (!f || !feeddlg_confirm_remove(GTK_WINDOW(mw->window), f))
+        return;
+    feeds_remove(f->id);
+    feeds_save(NULL);
+    newsrc_save_all();
+    g_free(mw->cur_group);
+    mw->cur_group = NULL;
+    free_topics(mw);
+    fill_topics(mw, NULL);
+    threadview_clear(mw->tv, NULL);
+    fill_tree(mw);
+    select_row(mw, OTTER_FEEDS_ID, NULL);
+    update_actions(mw);
+}
+
+static void
+on_import_opml(GtkWidget *w, MainWin *mw)
+{
+    if (feeddlg_import_opml(GTK_WINDOW(mw->window)) > 0) {
+        fill_tree(mw);
+        sync_feeds(mw);
+    }
+}
+
+static void
+on_export_opml(GtkWidget *w, MainWin *mw)
+{
+    feeddlg_export_opml(GTK_WINDOW(mw->window));
+}
+
+static void
+on_open_entry(GtkWidget *w, MainWin *mw)
+{
+    char  *root = selected_root(mw);
+    Topic *t = topic_by_root(mw, root);
+    if (t) {
+        GBytes *b = store_load_article(mw->cur_server, t->root_id);
+        if (b) {
+            Article *a = article_parse(g_bytes_get_data(b, NULL), g_bytes_get_size(b));
+            open_link(mw, article_header(a, "X-Link"));
+            article_free(a);
+            g_bytes_unref(b);
+        }
+    }
+    g_free(root);
+}
+
 static void
 on_unsubscribe(GtkWidget *w, MainWin *mw)
 {
@@ -1490,6 +1721,29 @@ on_gview_button(GtkWidget *w, GdkEventButton *ev, MainWin *mw)
     gtk_tree_selection_select_path(gtk_tree_view_get_selection(GTK_TREE_VIEW(w)), path);
     gtk_tree_path_free(path);
     menu = gtk_menu_new();
+    if (is_feeds(mw->cur_server)) {
+        if (mw->cur_group) {
+            popup_item(menu, GTK_STOCK_REFRESH, "_Actualizar", G_CALLBACK(on_refresh_feed), mw);
+            popup_item(menu, OTTER_STOCK_MARK_READ, "_Marcar todo como leído",
+                       G_CALLBACK(on_mark_group_read), mw);
+            popup_item(menu, GTK_STOCK_HOME, "Abrir el _sitio", G_CALLBACK(on_feed_site), mw);
+            popup_item(menu, GTK_STOCK_EDIT, "Cambiar el _nombre…",
+                       G_CALLBACK(on_rename_feed), mw);
+            gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
+            popup_item(menu, GTK_STOCK_REMOVE, "_Quitar el canal", G_CALLBACK(on_remove_feed), mw);
+        } else {
+            popup_item(menu, GTK_STOCK_ADD, "_Agregar canal…", G_CALLBACK(on_add_feed), mw);
+            popup_item(menu, GTK_STOCK_REFRESH, "Actualizar _todos",
+                       G_CALLBACK(on_refresh_feed), mw);
+            gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
+            popup_item(menu, GTK_STOCK_OPEN, "_Importar OPML…", G_CALLBACK(on_import_opml), mw);
+            popup_item(menu, GTK_STOCK_SAVE_AS, "_Exportar OPML…",
+                       G_CALLBACK(on_export_opml), mw);
+        }
+        gtk_widget_show_all(menu);
+        gtk_menu_popup(GTK_MENU(menu), NULL, NULL, NULL, NULL, ev->button, ev->time);
+        return TRUE;
+    }
     popup_item(menu, GTK_STOCK_REFRESH, "_Actualizar", G_CALLBACK(on_refresh), mw);
     if (mw->cur_group) {
         popup_item(menu, OTTER_STOCK_NEW_TOPIC, "_Nuevo tema…", G_CALLBACK(on_new_topic), mw);
@@ -1521,7 +1775,10 @@ on_tview_button(GtkWidget *w, GdkEventButton *ev, MainWin *mw)
     gtk_tree_selection_select_path(gtk_tree_view_get_selection(GTK_TREE_VIEW(w)), path);
     gtk_tree_path_free(path);
     menu = gtk_menu_new();
-    popup_item(menu, OTTER_STOCK_REPLY, "_Responder…", G_CALLBACK(on_reply), mw);
+    if (is_feeds(mw->cur_server))
+        popup_item(menu, GTK_STOCK_JUMP_TO, "_Abrir en el navegador", G_CALLBACK(on_open_entry), mw);
+    else
+        popup_item(menu, OTTER_STOCK_REPLY, "_Responder…", G_CALLBACK(on_reply), mw);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
     it = popup_item(menu, OTTER_STOCK_MARK_READ, "Marcar como _leído", G_CALLBACK(on_mark_topic), mw);
     g_object_set_data(G_OBJECT(it), "leido", GINT_TO_POINTER(1));
@@ -1591,6 +1848,8 @@ build_menubar(MainWin *mw, GtkAccelGroup *accel)
              G_CALLBACK(on_export), mw);
     add_item(m, GTK_STOCK_OPEN, "_Importar configuración…", accel, 0, 0,
              G_CALLBACK(on_import), mw);
+    add_item(m, NULL, "Importar _canales (OPML)…", accel, 0, 0, G_CALLBACK(on_import_opml), mw);
+    add_item(m, NULL, "Exportar ca_nales (OPML)…", accel, 0, 0, G_CALLBACK(on_export_opml), mw);
     gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
     add_item(m, GTK_STOCK_QUIT, "_Salir", accel, GDK_KEY_q, GDK_CONTROL_MASK,
              G_CALLBACK(on_quit), mw);
@@ -1615,6 +1874,8 @@ build_menubar(MainWin *mw, GtkAccelGroup *accel)
              G_CALLBACK(on_groups), mw);
     add_item(m, OTTER_STOCK_SERVER, "S_ervidores…", accel, 0, 0, G_CALLBACK(on_servers), mw);
     add_item(m, GTK_STOCK_ADD, "_Agregar servidor…", accel, 0, 0, G_CALLBACK(on_add_server), mw);
+    add_item(m, OTTER_STOCK_FEED, "Agregar _canal RSS…", accel, GDK_KEY_l, GDK_CONTROL_MASK,
+             G_CALLBACK(on_add_feed), mw);
     gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
     add_item(m, GTK_STOCK_PREFERENCES, "_Preferencias…", accel, GDK_KEY_p, GDK_CONTROL_MASK,
              G_CALLBACK(on_prefs), mw);
@@ -1683,6 +1944,8 @@ build_toolbar(MainWin *mw)
                 G_CALLBACK(on_groups), mw);
     tool_button(tb, OTTER_STOCK_SERVER, "Servidores",
                 "Agregar, editar o quitar servidores de noticias", G_CALLBACK(on_servers), mw);
+    tool_button(tb, OTTER_STOCK_FEED, "Canal RSS",
+                "Agregar un canal RSS o Atom (Ctrl+L)", G_CALLBACK(on_add_feed), mw);
     return tb;
 }
 
@@ -1868,7 +2131,8 @@ first_run(gpointer data)
         "Para empezar a leer ya, sin cuenta, está el servidor de tilde.club "
         "(news.tilde.club, con SSL/TLS), que comparte los grupos tilde.* con el resto del "
         "tildeverso.\n\nTambién podés elegir otro servidor conocido (tilde.green, Eternal "
-        "September) o escribir los datos de cualquiera.");
+        "September) o escribir los datos de cualquiera.\n\nPara leer solo canales RSS o Atom, "
+        "elegí «Más tarde» y usá el botón «Canal RSS».");
     gtk_dialog_add_buttons(GTK_DIALOG(d), "_Más tarde", GTK_RESPONSE_CANCEL,
                            "_Otro servidor…", GTK_RESPONSE_REJECT,
                            "_Leer tilde.club", GTK_RESPONSE_ACCEPT, NULL);
@@ -1897,7 +2161,8 @@ mainwin_start(MainWin *mw)
 
     restart_refresh_timer(mw);
     store_cleanup_async(prefs.cache_days);
-    if (!a->len) {
+    sync_feeds(mw);
+    if (!a->len && !feeds_get()->len) {
         g_idle_add(first_run, mw);
         return;
     }
@@ -1906,7 +2171,7 @@ mainwin_start(MainWin *mw)
         sync_subscribed(mw, a->pdata[i]);
     }
     /* volver al último grupo abierto */
-    if (prefs.last_server && servers_find(prefs.last_server)) {
+    if (prefs.last_server && (servers_find(prefs.last_server) || is_feeds(prefs.last_server))) {
         GtkTreeIter it;
         if (find_row(mw, prefs.last_server, prefs.last_group, &it) ||
             find_row(mw, prefs.last_server, NULL, &it))

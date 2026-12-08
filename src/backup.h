@@ -2,7 +2,7 @@
  *
  * Un solo archivo de texto (formato GKeyFile, como servers.conf) con los
  * servidores y sus identidades, las suscripciones y marcas de leído de
- * cada uno (.newsrc) y las preferencias. Las contraseñas van solo si se
+ * cada uno (.newsrc), los canales RSS (sin marcas) y las preferencias. Las contraseñas van solo si se
  * pide. Se escribe con permisos 0600.
  *
  * Importar no borra nada: suma. Un servidor del respaldo que ya existe
@@ -19,6 +19,7 @@
 
 typedef struct {
     guint     servers;
+    guint     feeds;       /* canales RSS */
     gboolean  passwords;
     char     *date;        /* cuándo se hizo, o NULL */
     char     *version;     /* versión de OtterNews que lo hizo */
@@ -28,6 +29,7 @@ gboolean backup_export(const char *path, gboolean with_passwords, GError **err);
 /* Lee lo básico para mostrarlo antes de importar */
 gboolean backup_peek(const char *path, BackupInfo *info, GError **err);
 void     backup_info_clear(BackupInfo *info);
+/* added/updated cuentan servidores y canales */
 gboolean backup_import(const char *path, gboolean with_prefs, guint *added, guint *updated,
                        GError **err);
 

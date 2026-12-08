@@ -12,8 +12,8 @@ otternews: OtterNews es un lector de noticias en C y GTK2, solo texto, pensado
 otternews: para los servidores chicos del tildeverso. Muestra los temas como en
 otternews: un foro: como conversacion o como arbol de respuestas. Varios
 otternews: servidores con TLS, STARTTLS y AUTHINFO; responder y crear temas en
-otternews: UTF-8; cache local y marcas de leido en formato .newsrc.
-otternews: Funciona en 32 y 64 bits.
+otternews: UTF-8; marcas de leido en formato .newsrc. Lee tambien canales
+otternews: RSS y Atom (con OPML). Funciona en 32 y 64 bits.
 otternews:
 otternews: Homepage: https://github.com/asterismo/otternews
 otternews:

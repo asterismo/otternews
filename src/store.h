@@ -43,7 +43,14 @@ GBytes     *store_load_article(const char *sid, const char *msgid);
 gboolean    store_save_article(const char *sid, const char *msgid, GBytes *data);
 gboolean    store_has_article(const char *sid, const char *msgid);
 
+void        store_delete_article(const char *sid, const char *msgid);
+/* Borra los encabezados del grupo y sus artículos (para los canales) */
+void        store_forget_group(const char *sid, const char *group);
 void        store_forget_server(const char *sid);
+
+/* Un archivo propio del grupo, y escribir uno de forma atómica */
+char       *store_group_file(const char *sid, const char *group, const char *name);
+gboolean    store_write_file(const char *path, const char *data, gsize len);
 /* Borra artículos que no se abrieron en 'days' días (en un hilo aparte) */
 void        store_cleanup_async(int days);
 

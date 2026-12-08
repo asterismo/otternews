@@ -6,8 +6,11 @@
 #ifndef OTTERNEWS_H
 #define OTTERNEWS_H
 
-#define OTTER_VERSION    "0.2.0"
+#define OTTER_VERSION    "0.3.0"
 #define OTTER_USER_AGENT "OtterNews/" OTTER_VERSION " (GTK2)"
+
+/* Los canales RSS se guardan como un servidor más, con este id */
+#define OTTER_FEEDS_ID "rss"
 
 /* Paleta de la familia (la misma de PelicanMail y RhinoChat) */
 #define OTTER_NAVY   "#2B2D42"

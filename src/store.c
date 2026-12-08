@@ -13,6 +13,7 @@
 #include "store.h"
 #include "server.h"
 #include "mime.h"
+#include "otternews.h"
 
 static char *
 server_dir(const char *sid)
@@ -22,8 +23,8 @@ server_dir(const char *sid)
     return p;
 }
 
-static char *
-group_file(const char *sid, const char *group, const char *name)
+char *
+store_group_file(const char *sid, const char *group, const char *name)
 {
     char *sd = server_dir(sid);
     char *esc = g_uri_escape_string(group, NULL, FALSE);
@@ -41,8 +42,8 @@ ensure_parent(const char *path)
     g_free(d);
 }
 
-static gboolean
-write_atomic(const char *path, const char *data, gsize len)
+gboolean
+store_write_file(const char *path, const char *data, gsize len)
 {
     char    *tmp = g_strconcat(path, ".nuevo", NULL);
     gboolean ok;
@@ -90,7 +91,7 @@ store_save_grouplist(const char *sid, GPtrArray *infos)
                                g->name, g->low, g->high, g->status ? g->status : 'y', d);
         g_free(d);
     }
-    ok = write_atomic(path, s->str, s->len);
+    ok = store_write_file(path, s->str, s->len);
     g_string_free(s, TRUE);
     g_free(path);
     return ok;
@@ -148,7 +149,7 @@ store_has_grouplist(const char *sid)
 void
 store_append_over(const char *sid, const char *group, const char *lines, gsize len)
 {
-    char *path = group_file(sid, group, "over");
+    char *path = store_group_file(sid, group, "over");
     int   fd;
 
     ensure_parent(path);
@@ -167,7 +168,7 @@ store_load_over(const char *sid, const char *group)
 {
     GPtrArray  *v = g_ptr_array_new_with_free_func((GDestroyNotify) overview_free);
     GHashTable *seen = g_hash_table_new(g_int64_hash, g_int64_equal);
-    char       *path = group_file(sid, group, "over"), *data = NULL;
+    char       *path = store_group_file(sid, group, "over"), *data = NULL;
     gsize       len = 0;
 
     if (g_file_get_contents(path, &data, &len, NULL)) {
@@ -196,7 +197,7 @@ store_load_over(const char *sid, const char *group)
 gint64
 store_over_max(const char *sid, const char *group)
 {
-    char   *path = group_file(sid, group, "over"), *data = NULL, *p;
+    char   *path = store_group_file(sid, group, "over"), *data = NULL, *p;
     gsize   len = 0;
     gint64  max = 0;
 
@@ -219,7 +220,7 @@ store_over_max(const char *sid, const char *group)
 void
 store_expire_over(const char *sid, const char *group, gint64 low)
 {
-    char    *path = group_file(sid, group, "over"), *data = NULL, *p;
+    char    *path = store_group_file(sid, group, "over"), *data = NULL, *p;
     gsize    len = 0;
     GString *out;
     gboolean dropped = FALSE;
@@ -242,7 +243,7 @@ store_expire_over(const char *sid, const char *group, gint64 low)
         p = nl + 1;
     }
     if (dropped)
-        write_atomic(path, out->str, out->len);
+        store_write_file(path, out->str, out->len);
     g_string_free(out, TRUE);
     g_free(data);
     g_free(path);
@@ -251,9 +252,9 @@ store_expire_over(const char *sid, const char *group, gint64 low)
 void
 store_set_range(const char *sid, const char *group, gint64 low, gint64 high)
 {
-    char *path = group_file(sid, group, "rango");
+    char *path = store_group_file(sid, group, "rango");
     char *s = g_strdup_printf("%" G_GINT64_FORMAT " %" G_GINT64_FORMAT "\n", low, high);
-    write_atomic(path, s, strlen(s));
+    store_write_file(path, s, strlen(s));
     g_free(s);
     g_free(path);
 }
@@ -261,7 +262,7 @@ store_set_range(const char *sid, const char *group, gint64 low, gint64 high)
 gboolean
 store_get_range(const char *sid, const char *group, gint64 *low, gint64 *high)
 {
-    char    *path = group_file(sid, group, "rango"), *data = NULL, *e;
+    char    *path = store_group_file(sid, group, "rango"), *data = NULL, *e;
     gboolean ok = FALSE;
 
     if (g_file_get_contents(path, &data, NULL, NULL)) {
@@ -309,7 +310,7 @@ store_save_article(const char *sid, const char *msgid, GBytes *data)
     char    *path = article_path(sid, msgid);
     gsize    len;
     const char *d = g_bytes_get_data(data, &len);
-    gboolean ok = write_atomic(path, d, len);
+    gboolean ok = store_write_file(path, d, len);
     g_free(path);
     return ok;
 }
@@ -345,6 +346,27 @@ remove_tree(const char *path)
 }
 
 void
+store_delete_article(const char *sid, const char *msgid)
+{
+    char *path = article_path(sid, msgid);
+    g_unlink(path);
+    g_free(path);
+}
+
+void
+store_forget_group(const char *sid, const char *group)
+{
+    GPtrArray *ov = store_load_over(sid, group);
+    char      *dir = store_group_file(sid, group, "");
+    guint      i;
+    for (i = 0; i < ov->len; i++)
+        store_delete_article(sid, ((Overview *) ov->pdata[i])->msgid);
+    g_ptr_array_free(ov, TRUE);
+    remove_tree(dir);
+    g_free(dir);
+}
+
+void
 store_forget_server(const char *sid)
 {
     char *sd;
@@ -365,7 +387,12 @@ cleanup_thread(gpointer data)
     const char *srv;
 
     while (d && (srv = g_dir_read_name(d))) {
-        char       *ad = g_build_filename(base, srv, "articulos", NULL);
+        char       *ad;
+        /* las entradas de los canales no se vuelven a bajar: no se borran
+         * (se acotan por cantidad, al actualizar cada canal) */
+        if (!strcmp(srv, OTTER_FEEDS_ID))
+            continue;
+        ad = g_build_filename(base, srv, "articulos", NULL);
         GDir       *d2 = g_dir_open(ad, 0, NULL);
         const char *sub;
         while (d2 && (sub = g_dir_read_name(d2))) {

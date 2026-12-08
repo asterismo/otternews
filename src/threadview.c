@@ -13,6 +13,7 @@
 #include "store.h"
 #include "sync.h"
 #include "mime.h"
+#include "feeds.h"
 #include "otternews.h"
 
 #define QUOTE_FOLD   4     /* citas de más de N líneas se pliegan */
@@ -38,6 +39,7 @@ struct _ThreadView {
     guint            render_idle;
     GdkCursor       *hand;
     gboolean         hovering;
+    gboolean         feed;       /* un canal RSS: sin «Responder» */
 };
 
 /* ====================================================================
@@ -73,6 +75,36 @@ otter_short_date(gint64 t)
     g_date_time_unref(dt);
     g_date_time_unref(now);
     return r;
+}
+
+/* Abre una dirección en el navegador. Si GIO no sabe cuál es (sin
+ * escritorio configurado), prueba xdg-open y exo-open. */
+gboolean
+otter_open_uri(GtkWidget *parent, const char *uri, GError **err)
+{
+    GdkScreen *scr = parent ? gtk_widget_get_screen(parent) : gdk_screen_get_default();
+    static const char *const tools[] = { "xdg-open", "exo-open", NULL };
+    GError    *e = NULL;
+    int        i;
+
+    if (!uri || !*uri)
+        return FALSE;
+    if (gtk_show_uri(scr, uri, GDK_CURRENT_TIME, &e))
+        return TRUE;
+    for (i = 0; tools[i]; i++) {
+        char *path = g_find_program_in_path(tools[i]);
+        if (path) {
+            char *argv[] = { path, (char *) uri, NULL };
+            gboolean ok = g_spawn_async(NULL, argv, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, NULL);
+            g_free(path);
+            if (ok) {
+                g_clear_error(&e);
+                return TRUE;
+            }
+        }
+    }
+    g_propagate_error(err, e);
+    return FALSE;
 }
 
 static void
@@ -124,6 +156,8 @@ make_tags(ThreadView *tv)
     gtk_text_buffer_create_tag(b, "new", "foreground", "#D9480F",
                                "weight", PANGO_WEIGHT_BOLD, "scale", PANGO_SCALE_SMALL, NULL);
     gtk_text_buffer_create_tag(b, "link", "foreground", OTTER_RIVER,
+                               "underline", PANGO_UNDERLINE_SINGLE, NULL);
+    gtk_text_buffer_create_tag(b, "url", "foreground", OTTER_RIVER,
                                "underline", PANGO_UNDERLINE_SINGLE, NULL);
     gtk_text_buffer_create_tag(b, "body", "left-margin", 14, "right-margin", 14,
                                "pixels-below-lines", 1, NULL);
@@ -209,6 +243,56 @@ ins_tag(ThreadView *tv, const char *text, GtkTextTag *tag, const char *name)
         gtk_text_buffer_apply_tag_by_name(tv->buf, name, &start, &end);
 }
 
+/* Inserta una línea marcando las direcciones http(s):// como enlaces */
+static void
+ins_line(ThreadView *tv, const char *line, const char *t1, const char *t2)
+{
+    const char *p = line;
+    for (;;) {
+        const char *u = strstr(p, "http://"), *u2 = strstr(p, "https://"), *e;
+        char       *chunk, *url;
+        if (!u || (u2 && u2 < u))
+            u = u2;
+        if (!u)
+            break;
+        if (u > p) {
+            chunk = g_strndup(p, u - p);
+            ins(tv, chunk, t1, t2, NULL);
+            g_free(chunk);
+        }
+        for (e = u; *e && !g_ascii_isspace(*e) && *e != '<' && *e != '>' && *e != '"'; e++)
+            ;
+        /* sin la puntuación del final: "(ver https://x.org/a)." Un ")" se queda
+         * si cierra un "(" de la dirección: ".../Saturno_(planeta)" */
+        while (e > u && strchr(".,;:!?)]}'", e[-1])) {
+            if (e[-1] == ')') {
+                int open = 0;
+                const char *q;
+                for (q = u; q < e - 1; q++)
+                    open += *q == '(' ? 1 : *q == ')' ? -1 : 0;
+                if (open > 0)
+                    break;
+            }
+            e--;
+        }
+        url = g_strndup(u, e - u);
+        ins_tag(tv, url, action_tag(tv, "url", url, 0), "url");
+        if (t1 || t2) {
+            GtkTextIter a, b;
+            gtk_text_buffer_get_end_iter(tv->buf, &b);
+            a = b;
+            gtk_text_iter_backward_chars(&a, g_utf8_strlen(url, -1));
+            if (t1)
+                gtk_text_buffer_apply_tag_by_name(tv->buf, t1, &a, &b);
+            if (t2)
+                gtk_text_buffer_apply_tag_by_name(tv->buf, t2, &a, &b);
+        }
+        g_free(url);
+        p = e;
+    }
+    ins(tv, p, t1, t2, NULL);
+}
+
 static int
 buf_end_offset(ThreadView *tv)
 {
@@ -262,7 +346,7 @@ render_quote(ThreadView *tv, const TvPost *p, char **lines, int from, int to, in
 
     for (i = from; i < from + show; i++) {
         int d = quote_depth(lines[i]);
-        ins(tv, lines[i], d % 3 == 1 ? "quote1" : d % 3 == 2 ? "quote2" : "quote3", NULL);
+        ins_line(tv, lines[i], d % 3 == 1 ? "quote1" : d % 3 == 2 ? "quote2" : "quote3", NULL);
         ins(tv, "\n", NULL);
     }
     if (tv->mono)
@@ -306,7 +390,7 @@ render_body(ThreadView *tv, const TvPost *p, const char *body)
                 i = j;
             } else {
                 int off = buf_end_offset(tv);
-                ins(tv, lines[i], NULL);
+                ins_line(tv, lines[i], NULL, NULL);
                 ins(tv, "\n", NULL);
                 if (tv->mono)
                     apply_from(tv, off, "mono");
@@ -321,7 +405,7 @@ render_body(ThreadView *tv, const TvPost *p, const char *body)
         if (last > sig + 1) {
             ins(tv, "-- \n", "sig", NULL);
             for (k = sig + 1; k < last; k++) {
-                ins(tv, lines[k], "sig", tv->mono ? "mono" : NULL, NULL);
+                ins_line(tv, lines[k], "sig", tv->mono ? "mono" : NULL);
                 ins(tv, "\n", NULL);
             }
         }
@@ -351,8 +435,17 @@ render_post(ThreadView *tv, const TvPost *p, int index, gboolean show_parent, gb
         ins(tv, t, "meta", NULL);
         g_free(t);
     }
-    ins(tv, "      ", NULL);
-    ins_tag(tv, "↩ Responder", action_tag(tv, "reply", p->msgid, index), "link");
+    if (tv->feed) {
+        /* una entrada de un canal: no se responde, se abre en el sitio */
+        const char *link = a ? article_header(a, "X-Link") : NULL;
+        if (link && *link) {
+            ins(tv, "      ", NULL);
+            ins_tag(tv, "↗ Abrir", action_tag(tv, "url", link, index), "link");
+        }
+    } else {
+        ins(tv, "      ", NULL);
+        ins_tag(tv, "↩ Responder", action_tag(tv, "reply", p->msgid, index), "link");
+    }
     ins(tv, "\n", NULL);
     apply_from(tv, head_from, "head");
     if (index == tv->current)
@@ -446,8 +539,11 @@ render(ThreadView *tv)
 
     ins(tv, tv->subject, "title", NULL);
     ins(tv, "\n", NULL);
-    t = g_strdup_printf("%u mensaje%s en %s · %s\n", tv->tree->len,
-                        tv->tree->len == 1 ? "" : "s", tv->group,
+    t = tv->feed && tv->tree->len == 1
+        ? g_strdup_printf("Canal %s\n", feeds_label(tv->group))
+        : g_strdup_printf("%u %s%s en %s · %s\n", tv->tree->len,
+                        tv->feed ? "entrada" : "mensaje", tv->tree->len == 1 ? "" : "s",
+                        tv->feed ? feeds_label(tv->group) : tv->group,
                         tv->mode == VIEW_TREE ? "vista en árbol" : "conversación por fecha");
     ins(tv, t, "subtitle", NULL);
     g_free(t);
@@ -556,6 +652,18 @@ on_release(GtkWidget *w, GdkEventButton *ev, ThreadView *tv)
     } else if (!strcmp(kind, "post")) {
         set_current(tv, index);
         render(tv);
+    } else if (!strcmp(kind, "url")) {
+        GError *e = NULL;
+        if (!otter_open_uri(tv->view, key, &e)) {
+            GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(gtk_widget_get_toplevel(tv->view)),
+                GTK_DIALOG_DESTROY_WITH_PARENT, GTK_MESSAGE_WARNING, GTK_BUTTONS_CLOSE,
+                "No se pudo abrir el navegador");
+            gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d), "%s\n\n%s", key,
+                                                     e ? e->message : "");
+            gtk_dialog_run(GTK_DIALOG(d));
+            gtk_widget_destroy(d);
+        }
+        g_clear_error(&e);
     } else if (!strcmp(kind, "reply")) {
         set_current(tv, index);
         render(tv);
@@ -748,6 +856,7 @@ threadview_show(ThreadView *tv, const char *server_id, const char *group, const 
     reset(tv);
     tv->server = g_strdup(server_id);
     tv->group = g_strdup(group);
+    tv->feed = !g_strcmp0(server_id, OTTER_FEEDS_ID);
     tv->root = g_strdup(t->root_id);
     tv->subject = g_strdup(t->subject);
     build_posts(tv, t, is_new, NULL);
