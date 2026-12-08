@@ -194,6 +194,7 @@ abrir la entrada) o marcarlo como leído o no leído.
 | glib-networking | — | `glib-networking` (serie l): SSL/TLS y STARTTLS |
 | libxml2 | 2.9 | `libxml2` (serie l): canales RSS/Atom y OPML |
 | certificados raíz | — | `ca-certificates` (serie n): para verificar los servidores |
+| gettext | — | `gettext-tools` (serie d): traducciones, opcional |
 
 Todo viene en la instalación completa de Slackware 15.0, de 32 o 64 bits.
 Sin glib-networking el programa compila y funciona, pero solo con
@@ -263,6 +264,33 @@ ahí y se corre `make icons`, que escribe el SVG y los PNG de 16 a 256 px.
 Necesita `rsvg-convert` (librsvg, serie l de Slackware; `librsvg2-bin` en
 Debian/Ubuntu). `python3 data/icons/make_icons.py --hoja logos.png` dibuja
 los seis juntos.
+
+## Idiomas
+
+| Idioma | Código |
+|---|---|
+| Español | `es` |
+| English (idioma base del código) | `en` |
+| Português (Brasil) | `pt` |
+| Français | `fr` |
+| Italiano | `it` |
+| Deutsch | `de` |
+
+OtterNews usa el idioma del sistema (`LANG`). Para probar otro sin cambiar
+nada:
+
+```sh
+LANGUAGE=fr otternews
+```
+
+Si el idioma del sistema no está en la lista, aparece en inglés. Las
+traducciones están en `po/` y se compilan con `msgfmt` (paquete
+`gettext-tools` en Slackware, `gettext` en Debian/Ubuntu); sin él, el
+programa se compila igual, pero solo en inglés. Las correcciones son
+bienvenidas: se editan en `po/LANG.po` y se prueban con `make` y
+`./otternews`, que encuentra solo las traducciones de la carpeta `locale/`.
+Después de cambiar textos en el código, `make pot` actualiza la plantilla
+y los `.po`.
 
 ## Plan
 

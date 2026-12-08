@@ -1,0 +1,1387 @@
+# Brazilian Portuguese translations for otternews.
+# Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+# This file is distributed under the same license as otternews.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: otternews\n"
+"PO-Revision-Date: 2026-12-08 10:30-0300\n"
+"Last-Translator: Sculptor Astro Soft\n"
+"Language-Team: Portuguese (Brazil)\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid ""
+" OtterNews settings backup: servers, identities,\n"
+" subscriptions, read marks and preferences. Restore it with\n"
+" File → Import Settings."
+msgstr ""
+" Backup das configurações do OtterNews: servidores, identidades,\n"
+" inscrições, marcas de lido e preferências. Recupera-se com\n"
+" Arquivo → Importar configurações."
+
+msgid "The file is not an OtterNews backup."
+msgstr "O arquivo não é um backup do OtterNews."
+
+msgid "Your email address is missing"
+msgstr "Falta o seu endereço de e-mail"
+
+msgid ""
+"Usenet requires a sender with an email address. Fill it in at Edit → Servers "
+"→ Edit → Identity."
+msgstr ""
+"A Usenet exige um remetente com e-mail. Preencha em Editar → Servidores → "
+"Editar → Identidade."
+
+msgid "The group is missing"
+msgstr "Falta o grupo"
+
+msgid "Enter at least one group in “Groups”."
+msgstr "Escreva pelo menos um grupo em “Grupos”."
+
+msgid "The subject is missing"
+msgstr "Falta o assunto"
+
+msgid "The message is empty"
+msgstr "A mensagem está vazia"
+
+msgid "The reply only has the quote: write something of your own."
+msgstr "A resposta só tem a citação: escreva algo seu."
+
+msgid "Post to several groups at once?"
+msgstr "Publicar em vários grupos de uma vez?"
+
+msgid ""
+"The replies will go to all of them. To gather them in one, put that group in "
+"“Follow-up” (Followup-To)."
+msgstr ""
+"As respostas vão para todos. Para juntá-las em um só, coloque esse grupo em "
+"“Acompanhamento” (Followup-To)."
+
+msgid "_Post Anyway"
+msgstr "_Publicar mesmo assim"
+
+msgid "The server is not connected"
+msgstr "O servidor não está conectado"
+
+msgid "Try again in a moment."
+msgstr "Tente de novo em um momento."
+
+msgid "Posting…"
+msgstr "Publicando…"
+
+msgid "The server did not accept the message"
+msgstr "O servidor não aceitou a mensagem"
+
+msgid "Still posting"
+msgstr "Ainda está publicando"
+
+msgid "If you close now you will not know whether the server accepted it."
+msgstr "Se fechar agora, você não vai saber se o servidor aceitou."
+
+msgid "_Close Anyway"
+msgstr "_Fechar mesmo assim"
+
+msgid "Discard the message?"
+msgstr "Descartar a mensagem?"
+
+msgid "_Discard"
+msgstr "_Descartar"
+
+#, c-format
+msgid "%s — OtterNews"
+msgstr "%s — OtterNews"
+
+msgid "New Topic"
+msgstr "Novo tópico"
+
+msgid "(email missing)"
+msgstr "(falta o e-mail)"
+
+msgid "_Groups:"
+msgstr "_Grupos:"
+
+msgid "Separated by commas. Better just one."
+msgstr "Separados por vírgulas. Melhor um só."
+
+msgid "_Follow-up:"
+msgstr "_Acompanhamento:"
+
+msgid "Followup-To: which group the replies go to. Empty: the same groups."
+msgstr ""
+"Followup-To: para qual grupo vão as respostas. Vazio: para os mesmos grupos."
+
+msgid "_Subject:"
+msgstr "A_ssunto:"
+
+#, c-format
+msgid ""
+"<span size=\"small\" foreground=\"#8D99AE\">The signature is added:\n"
+"-- \n"
+"%s</span>"
+msgstr ""
+"<span size=\"small\" foreground=\"#8D99AE\">A assinatura é acrescentada:\n"
+"-- \n"
+"%s</span>"
+
+msgid "_Wrap lines at 72 columns"
+msgstr "_Quebrar as linhas em 72 colunas"
+
+msgid ""
+"When posting, breaks long paragraphs. Quotes and the signature are not "
+"touched."
+msgstr ""
+"Ao publicar, quebra os parágrafos longos. As citações e a assinatura não são "
+"alteradas."
+
+msgid "_Post"
+msgstr "_Publicar"
+
+msgid "Post to the group (Ctrl+Enter)"
+msgstr "Publicar no grupo (Ctrl+Enter)"
+
+msgid "(untitled)"
+msgstr "(sem título)"
+
+msgid "Unnamed feed"
+msgstr "Feed sem nome"
+
+msgid "The file is not an OPML list."
+msgstr "O arquivo não é uma lista OPML."
+
+msgid "Feeds"
+msgstr "Feeds"
+
+#, c-format
+msgid "%u entry now"
+msgid_plural "%u entries now"
+msgstr[0] "%u entrada agora"
+msgstr[1] "%u entradas agora"
+
+msgid "<i>Looking for the feed…</i>"
+msgstr "<i>Procurando o feed…</i>"
+
+msgid "Add an RSS Feed"
+msgstr "Adicionar um feed RSS"
+
+msgid ""
+"Enter the address of the feed (RSS or Atom), or that of the site's page: if "
+"the page announces a feed, OtterNews finds it."
+msgstr ""
+"Escreva o endereço do feed (RSS ou Atom), ou o da página do site: se a página"
+" anuncia um feed, o OtterNews o encontra."
+
+msgid "_Find"
+msgstr "_Procurar"
+
+msgid "That feed is already in the list."
+msgstr "Esse feed já está na lista."
+
+msgid "Rename the Feed"
+msgstr "Renomear o feed"
+
+msgid "Name (empty = the one the feed gives):"
+msgstr "Nome (vazio = o que o feed diz):"
+
+#, c-format
+msgid "Remove the feed “%s”?"
+msgstr "Remover o feed “%s”?"
+
+#, c-format
+msgid ""
+"Its saved entries are deleted too.\n"
+"\n"
+"%s"
+msgstr ""
+"As entradas salvas também são apagadas.\n"
+"\n"
+"%s"
+
+msgid "Import Feeds (OPML)"
+msgstr "Importar feeds (OPML)"
+
+msgid "Feed lists (*.opml, *.xml)"
+msgstr "Listas de feeds (*.opml, *.xml)"
+
+msgid "All files"
+msgstr "Todos os arquivos"
+
+msgid "Could not read the feed list"
+msgstr "Não foi possível ler a lista de feeds"
+
+#, c-format
+msgid "%d new feed"
+msgid_plural "%d new feeds"
+msgstr[0] "%d feed novo"
+msgstr[1] "%d feeds novos"
+
+#, c-format
+msgid "; %d was already in the list"
+msgid_plural "; %d were already in the list"
+msgstr[0] "; %d já estava na lista"
+msgstr[1] "; %d já estavam na lista"
+
+msgid "Feeds imported"
+msgstr "Feeds importados"
+
+msgid "There are no feeds to export"
+msgstr "Não há feeds para exportar"
+
+msgid "Export Feeds (OPML)"
+msgstr "Exportar feeds (OPML)"
+
+msgid "OtterNews feeds"
+msgstr "Feeds do OtterNews"
+
+msgid "Could not export"
+msgstr "Não foi possível exportar"
+
+msgid ""
+" OtterNews RSS/Atom feeds. The read marks are in newsrc-rss\n"
+" and the entries in ~/.local/share/otternews/rss/."
+msgstr ""
+" Feeds RSS/Atom do OtterNews. As marcas de lido estão em newsrc-rss\n"
+" e as entradas em ~/.local/share/otternews/rss/."
+
+#, c-format
+msgid "Could not write %s: %s"
+msgstr "Não foi possível gravar %s: %s"
+
+#, c-format
+msgid "What is at %s is not an RSS or Atom feed"
+msgstr "O que há em %s não é um feed RSS nem Atom"
+
+#, c-format
+msgid "There is no RSS or Atom feed at %s, nor a page that announces one."
+msgstr "Em %s não há um feed RSS nem Atom, nem uma página que anuncie um."
+
+msgid "read only"
+msgstr "somente leitura"
+
+#, c-format
+msgid "%u groups on the server, %u subscribed."
+msgid_plural "%u groups on the server, %u subscribed."
+msgstr[0] "%u grupos no servidor, %u inscrito."
+msgstr[1] "%u grupos no servidor, %u inscritos."
+
+msgid "The list of groups of this server is not here yet."
+msgstr "A lista de grupos deste servidor ainda não está aqui."
+
+#, c-format
+msgid "You subscribed to %s."
+msgstr "Você se inscreveu em %s."
+
+#, c-format
+msgid "You are no longer subscribed to %s."
+msgstr "Você não está mais inscrito em %s."
+
+msgid "Asking the server for the list…"
+msgstr "Pedindo a lista ao servidor…"
+
+#, c-format
+msgid "Could not download the list: %s"
+msgstr "Não foi possível baixar a lista: %s"
+
+#, c-format
+msgid "Groups of %s"
+msgstr "Grupos de %s"
+
+msgid "_Search:"
+msgstr "_Procurar:"
+
+msgid "Searches the name and the description"
+msgstr "Procura no nome e na descrição"
+
+msgid "Only _subscribed"
+msgstr "Só os _inscritos"
+
+msgid "Subscribed"
+msgstr "Inscrito"
+
+msgid "Group"
+msgstr "Grupo"
+
+msgid "Description"
+msgstr "Descrição"
+
+msgid "Articles"
+msgstr "Artigos"
+
+msgid "Status"
+msgstr "Estado"
+
+msgid "_Refresh List"
+msgstr "_Atualizar lista"
+
+msgid "Ask the server for the whole list again"
+msgstr "Pedir de novo a lista completa ao servidor"
+
+msgid "The server closed the connection"
+msgstr "O servidor fechou a conexão"
+
+msgid "The response arrived truncated"
+msgstr "A resposta chegou cortada"
+
+msgid "The response is too large"
+msgstr "A resposta é grande demais"
+
+#, c-format
+msgid "Response that is not HTTP: %.60s"
+msgstr "Resposta que não é HTTP: %.60s"
+
+#, c-format
+msgid "Invalid address: %s (it must start with http:// or https://)"
+msgstr "Endereço inválido: %s (precisa começar com http:// ou https://)"
+
+#, c-format
+msgid "Could not open the encrypted connection to %s: "
+msgstr "Não foi possível abrir a conexão cifrada com %s: "
+
+#, c-format
+msgid "Could not connect to %s: "
+msgstr "Não foi possível conectar com %s: "
+
+msgid "Invalid redirection"
+msgstr "Redirecionamento inválido"
+
+#, c-format
+msgid "The server answered %d%s"
+msgstr "O servidor respondeu %d%s"
+
+msgid " (that address does not exist)"
+msgstr " (esse endereço não existe)"
+
+msgid " (access forbidden)"
+msgstr " (acesso proibido)"
+
+msgid " (server error)"
+msgstr " (erro do servidor)"
+
+msgid "Too many redirections"
+msgstr "Redirecionamentos demais"
+
+#, c-format
+msgid ""
+"Usage: %s\n"
+"\n"
+"Newsgroup (Usenet/NNTP) and RSS/Atom feed reader, text only.\n"
+"Settings in ~/.config/otternews/, cache in ~/.local/share/otternews/.\n"
+msgstr ""
+"Uso: %s\n"
+"\n"
+"Leitor de grupos de notícias (Usenet/NNTP) e feeds RSS/Atom, só texto.\n"
+"Configurações em ~/.config/otternews/, cache em ~/.local/share/otternews/.\n"
+
+msgid "<b>RSS Feeds</b>"
+msgstr "<b>Feeds RSS</b>"
+
+#, c-format
+msgid ""
+"<b>%s</b>\n"
+"Started by %s · %u message"
+msgid_plural ""
+"<b>%s</b>\n"
+"Started by %s · %u messages"
+msgstr[0] ""
+"<b>%s</b>\n"
+"Iniciado por %s · %u mensagem"
+msgstr[1] ""
+"<b>%s</b>\n"
+"Iniciado por %s · %u mensagens"
+
+msgid "no replies"
+msgstr "sem respostas"
+
+#, c-format
+msgid "%d reply"
+msgid_plural "%d replies"
+msgstr[0] "%d resposta"
+msgstr[1] "%d respostas"
+
+#, c-format
+msgid "%u entry"
+msgid_plural "%u entries"
+msgstr[0] "%u entrada"
+msgstr[1] "%u entradas"
+
+#, c-format
+msgid "%u topic"
+msgid_plural "%u topics"
+msgstr[0] "%u tópico"
+msgstr[1] "%u tópicos"
+
+#, c-format
+msgid "%u unread"
+msgstr "%u não lidas"
+
+#, c-format
+msgid "%u with new messages"
+msgstr "%u com mensagens novas"
+
+msgid " shown"
+msgstr " visíveis"
+
+msgid "<b>Topics</b>"
+msgstr "<b>Tópicos</b>"
+
+msgid "Choose an entry from the list."
+msgstr "Escolha uma entrada da lista."
+
+msgid "Downloading the feed…"
+msgstr "Baixando o feed…"
+
+msgid ""
+"RSS and Atom feeds\n"
+"\n"
+"News from sites, blogs and forums that have a feed are read here just like the groups: each entry is a topic.\n"
+"\n"
+"To add one: right click on “RSS Feeds” → “Add Feed…” (the address of the feed or of the page that announces it will do). An OPML list can also be imported from the File menu."
+msgstr ""
+"Feeds RSS e Atom\n"
+"\n"
+"As novidades de sites, blogs e fóruns que têm feed são lidas aqui como os grupos: cada entrada é um tópico.\n"
+"\n"
+"Para adicionar um: clique direito em “Feeds RSS” → “Adicionar feed…” (serve o endereço do feed ou o da página que o anuncia). Também é possível importar uma lista OPML pelo menu Arquivo."
+
+msgid "Choose a topic from the list."
+msgstr "Escolha um tópico da lista."
+
+msgid "Downloading the group's headers…"
+msgstr "Baixando os cabeçalhos do grupo…"
+
+#, c-format
+msgid ""
+"%s\n"
+"\n"
+"Choose a group on the left, or subscribe to more with the “Groups” button."
+msgstr ""
+"%s\n"
+"\n"
+"Escolha um grupo à esquerda, ou inscreva-se em mais com o botão “Grupos”."
+
+msgid "Password"
+msgstr "Senha"
+
+#, c-format
+msgid ""
+"<b>Password of %s on %s</b>\n"
+"%s"
+msgstr ""
+"<b>Senha de %s em %s</b>\n"
+"%s"
+
+msgid "_Remember the password"
+msgstr "_Lembrar a senha"
+
+msgid "The password is missing"
+msgstr "Falta a senha"
+
+#, c-format
+msgid "The certificate of %s is not trusted"
+msgstr "O certificado de %s não é confiável"
+
+#, c-format
+msgid ""
+"%s\n"
+"SHA-256 fingerprint:\n"
+"%s\n"
+"\n"
+"If the server is trustworthy (for example, a tilde server with a self-signed certificate) you can accept this particular certificate. If it changes, OtterNews will ask again."
+msgstr ""
+"%s\n"
+"Impressão digital SHA-256:\n"
+"%s\n"
+"\n"
+"Se o servidor for de confiança (por exemplo, um servidor tilde com certificado autoassinado), você pode aceitar este certificado específico. Se ele mudar, o OtterNews vai perguntar de novo."
+
+msgid "_Accept This Certificate"
+msgstr "_Aceitar este certificado"
+
+#, c-format
+msgid "%s: connection cancelled (untrusted certificate)"
+msgstr "%s: conexão cancelada (certificado não confiável)"
+
+msgid "RSS Feeds"
+msgstr "Feeds RSS"
+
+#, c-format
+msgid "%s: connected"
+msgstr "%s: conectado"
+
+#, c-format
+msgid "%s: port %d uses STARTTLS; the settings were corrected"
+msgstr "%s: a porta %d usa STARTTLS; a configuração foi corrigida"
+
+#, c-format
+msgid "%s: list of %lld groups up to date"
+msgstr "%s: lista de %lld grupos em dia"
+
+msgid "This feed has no entries."
+msgstr "Este feed não tem entradas."
+
+msgid "This group has no messages yet."
+msgstr "Este grupo ainda não tem mensagens."
+
+#, c-format
+msgid "%s: up to date"
+msgstr "%s: em dia"
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Reply"
+msgstr "Responder"
+
+msgid "Open the entry in the browser (Ctrl+R)"
+msgstr "Abrir a entrada no navegador (Ctrl+R)"
+
+msgid "Reply to the selected message, or to the last one of the topic (Ctrl+R)"
+msgstr "Responder à mensagem marcada, ou à última do tópico (Ctrl+R)"
+
+msgid "There are no servers or feeds: add one in the Edit menu."
+msgstr "Não há servidores nem feeds: adicione um no menu Editar."
+
+msgid "Checking for new messages…"
+msgstr "Procurando mensagens novas…"
+
+#, c-format
+msgid "Message posted to %s"
+msgstr "Mensagem publicada em %s"
+
+msgid ""
+"This group is moderated: the message goes first to the moderator and appears "
+"once approved."
+msgstr ""
+"Este grupo é moderado: a mensagem vai primeiro para quem o modera e aparece "
+"quando for aprovada."
+
+msgid ""
+"The server marks this group as read only: it will most likely reject the "
+"message."
+msgstr ""
+"O servidor marca este grupo como somente leitura: o mais provável é que "
+"rejeite a mensagem."
+
+msgid ""
+"The author asked for replies by email (“Followup-To: poster”). OtterNews does"
+" not send email: if you post, the reply goes to the group."
+msgstr ""
+"O autor pediu respostas por e-mail (“Followup-To: poster”). O OtterNews não "
+"envia e-mail: se você publicar, a resposta vai para o grupo."
+
+msgid ""
+"The message has not finished downloading: the reply starts without a quote."
+msgstr ""
+"A mensagem ainda não terminou de baixar: a resposta começa sem citação."
+
+msgid "This entry has no link"
+msgstr "Esta entrada não tem link"
+
+#, c-format
+msgid "Opening %s"
+msgstr "Abrindo %s"
+
+msgid "Could not open the browser"
+msgstr "Não foi possível abrir o navegador"
+
+#, c-format
+msgid "No topics with new messages left in %s"
+msgstr "Não restam tópicos com mensagens novas em %s"
+
+msgid "this group"
+msgstr "este grupo"
+
+msgid "otternews-backup-%Y-%m-%d.conf"
+msgstr "otternews-backup-%Y-%m-%d.conf"
+
+msgid "There is nothing to export yet"
+msgstr "Ainda não há nada para exportar"
+
+msgid "First add a server or a feed."
+msgstr "Primeiro adicione um servidor ou um feed."
+
+msgid "Export Settings"
+msgstr "Exportar as configurações"
+
+msgid "Include the _passwords (they stay in plain text inside the file)"
+msgstr "Incluir as _senhas (ficam em texto puro dentro do arquivo)"
+
+#, c-format
+msgid "%u server"
+msgid_plural "%u servers"
+msgstr[0] "%u servidor"
+msgstr[1] "%u servidores"
+
+#, c-format
+msgid "%u RSS feed"
+msgid_plural "%u RSS feeds"
+msgstr[0] "%u feed RSS"
+msgstr[1] "%u feeds RSS"
+
+#, c-format
+msgid ""
+"Saved %s with their identities, subscriptions and read marks, %s and the preferences, with the passwords.\n"
+"\n"
+"%s"
+msgstr ""
+"Foram salvos %s com suas identidades, inscrições e marcas de lido, %s e as preferências, com as senhas.\n"
+"\n"
+"%s"
+
+#, c-format
+msgid ""
+"Saved %s with their identities, subscriptions and read marks, %s and the preferences (without passwords).\n"
+"\n"
+"%s"
+msgstr ""
+"Foram salvos %s com suas identidades, inscrições e marcas de lido, %s e as preferências (sem senhas).\n"
+"\n"
+"%s"
+
+msgid "Settings exported"
+msgstr "Configurações exportadas"
+
+msgid "Import Settings"
+msgstr "Importar as configurações"
+
+msgid "OtterNews backups (*.conf)"
+msgstr "Backups do OtterNews (*.conf)"
+
+msgid "Could not read the backup"
+msgstr "Não foi possível ler o backup"
+
+msgid "Import this backup?"
+msgstr "Importar este backup?"
+
+#, c-format
+msgid "Backup from %s"
+msgstr "Backup de %s"
+
+msgid "Backup"
+msgstr "Backup"
+
+#, c-format
+msgid ""
+"%s with %s and %s, %s.\n"
+"\n"
+"Nothing is deleted: the servers you already have (same server, port and user) are updated, the others are added, and the subscriptions and read marks are merged with the ones you had."
+msgstr ""
+"%s com %s e %s, %s.\n"
+"\n"
+"Nada é apagado: os servidores que você já tem (mesmo servidor, porta e usuário) são atualizados, os outros são adicionados, e as inscrições e marcas de lido se juntam com as que já havia."
+
+msgid "with passwords"
+msgstr "com senhas"
+
+msgid "without passwords"
+msgstr "sem senhas"
+
+msgid "Also use its _preferences (view, network, writing)"
+msgstr "Usar também as suas _preferências (visualização, rede, redação)"
+
+msgid "_Import"
+msgstr "_Importar"
+
+msgid "Could not import"
+msgstr "Não foi possível importar"
+
+#, c-format
+msgid "Backup imported: new servers or feeds: %u; updated: %u"
+msgstr "Backup importado: servidores ou feeds novos: %u; atualizados: %u"
+
+msgid "Preferences"
+msgstr "Preferências"
+
+msgid ""
+"Articles to download the first time\n"
+"a group is opened:"
+msgstr ""
+"Artigos a baixar na primeira vez\n"
+"que se abre um grupo:"
+
+msgid ""
+"Check for new messages every\n"
+"(minutes, 0 = only by hand):"
+msgstr ""
+"Procurar mensagens novas a cada\n"
+"(minutos, 0 = só manualmente):"
+
+msgid ""
+"Delete from the cache the messages not\n"
+"opened for (days, 0 = never):"
+msgstr ""
+"Apagar do cache as mensagens não\n"
+"abertas há (dias, 0 = nunca):"
+
+msgid "_Wrap messages at 72 columns when posting"
+msgstr "_Quebrar as mensagens em 72 colunas ao publicar"
+
+msgid "License: GNU GPL version 3 or later"
+msgstr "Licença: GNU GPL versão 3 ou posterior"
+
+msgid ""
+"Newsgroup reader (Usenet/NNTP), text only,\n"
+"with topics like in a forum."
+msgstr ""
+"Leitor de grupos de notícias (Usenet/NNTP), só texto,\n"
+"com os tópicos como em um fórum."
+
+msgid "_Refresh"
+msgstr "_Atualizar"
+
+msgid "_Mark All as Read"
+msgstr "_Marcar tudo como lido"
+
+msgid "Open the _Site"
+msgstr "Abrir o _site"
+
+msgid "Re_name…"
+msgstr "Re_nomear…"
+
+msgid "_Remove the Feed"
+msgstr "_Remover o feed"
+
+msgid "_Add Feed…"
+msgstr "_Adicionar feed…"
+
+msgid "Refresh _All"
+msgstr "Atualizar _todos"
+
+msgid "_Import OPML…"
+msgstr "_Importar OPML…"
+
+msgid "_Export OPML…"
+msgstr "_Exportar OPML…"
+
+msgid "_New Topic…"
+msgstr "_Novo tópico…"
+
+msgid "_Unsubscribe"
+msgstr "_Cancelar inscrição"
+
+msgid "_Groups…"
+msgstr "_Grupos…"
+
+msgid "_Edit Server…"
+msgstr "_Editar servidor…"
+
+msgid "_Open in the Browser"
+msgstr "_Abrir no navegador"
+
+msgid "_Reply…"
+msgstr "_Responder…"
+
+msgid "Mark as _Read"
+msgstr "Marcar como _lida"
+
+msgid "Mark as _Unread"
+msgstr "Marcar como _não lida"
+
+msgid "_Check for New Messages"
+msgstr "_Procurar mensagens novas"
+
+msgid "_Export Settings…"
+msgstr "_Exportar configurações…"
+
+msgid "_Import Settings…"
+msgstr "_Importar configurações…"
+
+msgid "Import _Feeds (OPML)…"
+msgstr "Importar _feeds (OPML)…"
+
+msgid "Export F_eeds (OPML)…"
+msgstr "Exportar f_eeds (OPML)…"
+
+msgid "_Quit"
+msgstr "_Sair"
+
+msgid "_File"
+msgstr "_Arquivo"
+
+msgid "_Find Topics"
+msgstr "_Procurar tópicos"
+
+msgid "_Next Topic with New Messages"
+msgstr "_Próximo tópico com novas"
+
+msgid "Mark the Topic as _Read"
+msgstr "Marcar o tópico como _lido"
+
+msgid "Mark the Topic as _Unread"
+msgstr "Marcar o tópico como _não lido"
+
+msgid "Mark the _Whole Group as Read"
+msgstr "Marcar _todo o grupo como lido"
+
+msgid "S_ervers…"
+msgstr "S_ervidores…"
+
+msgid "_Add Server…"
+msgstr "_Adicionar servidor…"
+
+msgid "Add RSS _Feed…"
+msgstr "Adicionar _feed RSS…"
+
+msgid "_Preferences…"
+msgstr "_Preferências…"
+
+msgid "_Edit"
+msgstr "_Editar"
+
+msgid "Topic as _Conversation (by Date)"
+msgstr "Tópico como _conversa (por data)"
+
+msgid "Topic as Reply _Tree"
+msgstr "Tópico como á_rvore de respostas"
+
+msgid "Change Topic _View"
+msgstr "Mudar a _visualização do tópico"
+
+msgid "Only Topics with _New Messages"
+msgstr "Só tópicos com mensagens _novas"
+
+msgid "Unfold All _Quotes"
+msgstr "Expandir todas as _citações"
+
+msgid "_Fixed-Width Text"
+msgstr "Texto de _largura fixa"
+
+msgid "_View"
+msgstr "_Ver"
+
+msgid "_About OtterNews"
+msgstr "_Sobre o OtterNews"
+
+msgid "_Help"
+msgstr "Aj_uda"
+
+msgid "Refresh"
+msgstr "Atualizar"
+
+msgid "Check for new messages in the subscribed groups (F5)"
+msgstr "Procurar mensagens novas nos grupos inscritos (F5)"
+
+msgid "Start a new topic in the group (Ctrl+N)"
+msgstr "Começar um tópico novo no grupo (Ctrl+N)"
+
+msgid "All Read"
+msgstr "Tudo lido"
+
+msgid "Mark the whole group as read (Ctrl+Shift+M)"
+msgstr "Marcar todo o grupo como lido (Ctrl+Shift+M)"
+
+msgid "Groups"
+msgstr "Grupos"
+
+msgid "See the server's list of groups and subscribe (Ctrl+G)"
+msgstr "Ver a lista de grupos do servidor e inscrever-se (Ctrl+G)"
+
+msgid "Servers"
+msgstr "Servidores"
+
+msgid "Add, edit or remove news servers"
+msgstr "Adicionar, editar ou remover servidores de notícias"
+
+msgid "RSS Feed"
+msgstr "Feed RSS"
+
+msgid "Add an RSS or Atom feed (Ctrl+L)"
+msgstr "Adicionar um feed RSS ou Atom (Ctrl+L)"
+
+msgid "Servers and groups"
+msgstr "Servidores e grupos"
+
+msgid "Topic (by latest activity)"
+msgstr "Tópico (por última atividade)"
+
+msgid "New"
+msgstr "Novas"
+
+msgid "Clear the search"
+msgstr "Limpar a busca"
+
+msgid ""
+"Find topics (Ctrl+F). Case and accents do not matter. “Text” searches the "
+"messages already downloaded."
+msgstr ""
+"Procurar tópicos (Ctrl+F). Maiúsculas e acentos não importam. “Texto” procura"
+" nas mensagens já baixadas."
+
+msgid "in the subject"
+msgstr "no assunto"
+
+msgid "by author"
+msgstr "por autor"
+
+msgid "in the text"
+msgstr "no texto"
+
+msgid ""
+"Welcome to OtterNews.\n"
+"\n"
+"Choose a group on the left."
+msgstr ""
+"Bem-vindo ao OtterNews.\n"
+"\n"
+"Escolha um grupo à esquerda."
+
+msgid "Ready."
+msgstr "Pronto."
+
+msgid "There is no news server yet"
+msgstr "Ainda não há nenhum servidor de notícias"
+
+msgid ""
+"To start reading right away, without an account, there is the tilde.club server (news.tilde.club, with SSL/TLS), which shares the tilde.* groups with the rest of the tildeverse.\n"
+"\n"
+"You can also choose another known server (tilde.green, Eternal September) or enter the details of any other.\n"
+"\n"
+"To read only RSS or Atom feeds, choose “Later” and use the “RSS Feed” button."
+msgstr ""
+"Para começar a ler já, sem conta, há o servidor do tilde.club (news.tilde.club, com SSL/TLS), que compartilha os grupos tilde.* com o resto do tildeverso.\n"
+"\n"
+"Você também pode escolher outro servidor conhecido (tilde.green, Eternal September) ou escrever os dados de qualquer outro.\n"
+"\n"
+"Para ler só feeds RSS ou Atom, escolha “Mais tarde” e use o botão “Feed RSS”."
+
+msgid "_Later"
+msgstr "_Mais tarde"
+
+msgid "_Other Server…"
+msgstr "_Outro servidor…"
+
+msgid "_Read tilde.club"
+msgstr "_Ler tilde.club"
+
+#, c-format
+msgid "[image: %s]"
+msgstr "[imagem: %s]"
+
+msgid "[image]"
+msgstr "[imagem]"
+
+msgid ""
+"\n"
+"\n"
+"Links:"
+msgstr ""
+"\n"
+"\n"
+"Links:"
+
+#, c-format
+msgid "[Attachment not shown: %s (%s, %s)]\n"
+msgstr "[Anexo não mostrado: %s (%s, %s)]\n"
+
+msgid "unnamed"
+msgstr "sem nome"
+
+#, c-format
+msgid "%s wrote:\n"
+msgstr "%s escreveu:\n"
+
+msgid "Someone"
+msgstr "Alguém"
+
+msgid "(no subject)"
+msgstr "(sem assunto)"
+
+#, c-format
+msgid "Invalid response from the server: %.80s"
+msgstr "Resposta inválida do servidor: %.80s"
+
+#, c-format
+msgid "Issued to: %s\n"
+msgstr "Emitido para: %s\n"
+
+#, c-format
+msgid "Issued by: %s\n"
+msgstr "Emitido por: %s\n"
+
+msgid "• It was not signed by any authority the system trusts (self-signed?).\n"
+msgstr ""
+"• Não foi assinado por nenhuma autoridade em que o sistema confie "
+"(autoassinado?).\n"
+
+msgid "• It does not match the server name.\n"
+msgstr "• Não corresponde ao nome do servidor.\n"
+
+msgid "• It is not valid yet (wrong system time?).\n"
+msgstr "• Ainda não é válido (hora do sistema errada?).\n"
+
+msgid "• It has expired.\n"
+msgstr "• Está vencido.\n"
+
+msgid "• It was revoked.\n"
+msgstr "• Foi revogado.\n"
+
+msgid "• It uses an insecure algorithm.\n"
+msgstr "• Usa um algoritmo inseguro.\n"
+
+#, c-format
+msgid "TLS not available (is glib-networking missing?): %s"
+msgstr "TLS não disponível (falta o glib-networking?): %s"
+
+msgid "TLS error: "
+msgstr "Erro de TLS: "
+
+#, c-format
+msgid "The server is not answering: %d %s"
+msgstr "O servidor não atende: %d %s"
+
+#, c-format
+msgid ""
+"TLS error on port %d: %s. Check that the port and the security match (563 = "
+"TLS, 119 = STARTTLS or unencrypted)."
+msgstr ""
+"Erro de TLS na porta %d: %s. Verifique se a porta e a segurança correspondem "
+"(563 = TLS, 119 = STARTTLS ou sem cifrar)."
+
+#, c-format
+msgid ""
+"The server offers no encryption on port %d (neither direct TLS nor STARTTLS)."
+" Try TLS on port 563, or choose “unencrypted” if the server has no other "
+"option."
+msgstr ""
+"O servidor não oferece cifragem na porta %d (nem TLS direto nem STARTTLS). "
+"Tente TLS na porta 563, ou escolha “sem cifrar” se o servidor não tiver outra"
+" opção."
+
+#, c-format
+msgid "The server rejected STARTTLS: %d %s"
+msgstr "O servidor rejeitou STARTTLS: %d %s"
+
+#, c-format
+msgid "Wrong user name or password (%d %s)"
+msgstr "Usuário ou senha incorretos (%d %s)"
+
+#, c-format
+msgid "The server requires encryption to log in (%d %s)"
+msgstr "O servidor exige cifragem para iniciar sessão (%d %s)"
+
+#, c-format
+msgid "The server did not accept AUTHINFO: %d %s"
+msgstr "O servidor não aceitou AUTHINFO: %d %s"
+
+msgid "Could not request the list of groups"
+msgstr "Não foi possível pedir a lista de grupos"
+
+#, c-format
+msgid "The group %s does not exist on the server"
+msgstr "O grupo %s não existe no servidor"
+
+msgid "Could not open the group"
+msgstr "Não foi possível abrir o grupo"
+
+msgid "Could not download the headers"
+msgstr "Não foi possível baixar os cabeçalhos"
+
+msgid "The article is no longer on the server"
+msgstr "O artigo não está mais no servidor"
+
+msgid "Could not download the article"
+msgstr "Não foi possível baixar o artigo"
+
+#, c-format
+msgid "The server does not allow posting (%s)"
+msgstr "O servidor não permite publicar (%s)"
+
+msgid "The server did not accept POST"
+msgstr "O servidor não aceitou POST"
+
+msgid "The server rejected the article"
+msgstr "O servidor rejeitou o artigo"
+
+msgid "unencrypted"
+msgstr "sem cifrar"
+
+msgid "tilde.club — can be read without an account"
+msgstr "tilde.club — pode ser lido sem conta"
+
+msgid ""
+"It can be read without an account. To post from outside tilde.club you need "
+"your tilde.club user name and password."
+msgstr ""
+"Pode ser lido sem conta. Para publicar de fora do tilde.club você precisa do "
+"seu usuário e senha do tilde.club."
+
+msgid "tilde.green — with a tilde.green account"
+msgstr "tilde.green — com conta do tilde.green"
+
+msgid ""
+"You need your tilde.green user name (without the domain) and your password: "
+"without logging in only a few groups are shown and you cannot post."
+msgstr ""
+"Você precisa do seu usuário do tilde.green (sem o domínio) e da sua senha: "
+"sem iniciar sessão só aparecem alguns poucos grupos e não é possível "
+"publicar."
+
+msgid "Eternal September — general Usenet, free registration"
+msgstr "Eternal September — Usenet geral, cadastro grátis"
+
+msgid ""
+"General Usenet (comp.*, sci.*, …), text only. You need to register for free "
+"at eternal-september.org and use that user name and password."
+msgstr ""
+"Usenet geral (comp.*, sci.*, …), só texto. É preciso se cadastrar grátis em "
+"eternal-september.org e usar esse usuário e senha."
+
+#, c-format
+msgid "Error writing %s: %s"
+msgstr "Erro ao gravar %s: %s"
+
+#, c-format
+msgid "Could not replace %s: %s"
+msgstr "Não foi possível substituir %s: %s"
+
+msgid ""
+" OtterNews servers. The passwords are NOT here:\n"
+" they are kept separately in the “passwords” file (permissions 0600)."
+msgstr ""
+" Servidores do OtterNews. As senhas NÃO estão aqui:\n"
+" ficam à parte no arquivo “passwords” (permissões 0600)."
+
+msgid ""
+" OtterNews passwords, in plain text: only your user\n"
+" should be able to read this file (permissions 0600). Do not share it."
+msgstr ""
+" Senhas do OtterNews, em texto puro: só o seu usuário\n"
+" deve poder ler este arquivo (permissões 0600). Não o compartilhe."
+
+msgid ""
+"<span foreground=\"#E63946\">Unencrypted, the user name and password travel "
+"in plain view of anyone on the network.</span>"
+msgstr ""
+"<span foreground=\"#E63946\">Sem cifrar, o usuário e a senha viajam à vista "
+"de qualquer um na rede.</span>"
+
+msgid ""
+"<span size=\"small\" foreground=\"#6B7385\">Unencrypted: fine for servers "
+"that do not ask for a password.</span>"
+msgstr ""
+"<span size=\"small\" foreground=\"#6B7385\">Sem cifrar: serve para servidores"
+" que não pedem senha.</span>"
+
+msgid "The server's certificate is not trusted"
+msgstr "O certificado do servidor não é confiável"
+
+#, c-format
+msgid ""
+"%s\n"
+"SHA-256 fingerprint:\n"
+"%s\n"
+"\n"
+"Trust this particular certificate?"
+msgstr ""
+"%s\n"
+"Impressão digital SHA-256:\n"
+"%s\n"
+"\n"
+"Confiar neste certificado específico?"
+
+msgid "The server name is missing."
+msgstr "Falta o nome do servidor."
+
+msgid "<i>Testing…</i>"
+msgstr "<i>Testando…</i>"
+
+msgid "_Known server:"
+msgstr "Servidor _conhecido:"
+
+msgid "Other (enter the details)"
+msgstr "Outro (escrever os dados)"
+
+msgid "_Name:"
+msgstr "_Nome:"
+
+msgid "How it appears in the list (optional)."
+msgstr "Como aparece na lista (opcional)."
+
+msgid "_Server:"
+msgstr "_Servidor:"
+
+msgid "For example news.tilde.club or news.eternal-september.org"
+msgstr "Por exemplo news.tilde.club ou news.eternal-september.org"
+
+msgid "SSL/TLS (recommended, port 563)"
+msgstr "SSL/TLS (recomendado, porta 563)"
+
+msgid "STARTTLS (port 119)"
+msgstr "STARTTLS (porta 119)"
+
+msgid "Unencrypted (port 119)"
+msgstr "Sem cifrar (porta 119)"
+
+msgid "S_ecurity:"
+msgstr "S_egurança:"
+
+msgid "_Port:"
+msgstr "_Porta:"
+
+msgid "_User:"
+msgstr "_Usuário:"
+
+msgid "Empty if the server does not ask you to log in."
+msgstr "Vazio se o servidor não pede para iniciar sessão."
+
+msgid "Pass_word:"
+msgstr "_Senha:"
+
+msgid ""
+"_Remember the password (in ~/.config/otternews/passwords, permissions 0600)"
+msgstr "_Lembrar a senha (em ~/.config/otternews/passwords, permissões 0600)"
+
+msgid "_Test Connection"
+msgstr "_Testar conexão"
+
+msgid "Server"
+msgstr "Servidor"
+
+msgid ""
+"<span size=\"small\">This is how you sign what you post on this server. Note:"
+" the name and email are visible to everyone, and they are archived.</span>"
+msgstr ""
+"<span size=\"small\">É assim que você assina o que publica neste servidor. "
+"Atenção: o nome e o e-mail ficam à vista de todos, e são arquivados.</span>"
+
+msgid "_Email:"
+msgstr "_E-mail:"
+
+msgid "Needed to post. You can use an address just for Usenet."
+msgstr "Necessário para publicar. Você pode usar um endereço só para a Usenet."
+
+msgid "_Organization:"
+msgstr "_Organização:"
+
+msgid "Optional, for example the name of your tilde."
+msgstr "Opcional, por exemplo o nome do seu tilde."
+
+msgid "Si_gnature:"
+msgstr "Assi_natura:"
+
+msgid ""
+"Goes at the end of each message, after “-- ”. Better not longer than 4 lines."
+msgstr ""
+"Vai no final de cada mensagem, depois de “-- ”. Melhor não passar de 4 "
+"linhas."
+
+msgid "Identity"
+msgstr "Identidade"
+
+msgid "Add News Server"
+msgstr "Adicionar servidor de notícias"
+
+msgid "Edit Server"
+msgstr "Editar servidor"
+
+#, c-format
+msgid "Remove the server “%s”?"
+msgstr "Remover o servidor “%s”?"
+
+msgid ""
+"Its subscriptions, read marks and message cache are deleted too. This cannot "
+"be undone."
+msgstr ""
+"As inscrições, as marcas de lido e o cache de mensagens também são apagados. "
+"Não é possível desfazer."
+
+msgid "News Servers"
+msgstr "Servidores de notícias"
+
+#, c-format
+msgid "Connecting to %s…"
+msgstr "Conectando com %s…"
+
+msgid "Unknown error"
+msgstr "Erro desconhecido"
+
+msgid "Downloading the list of groups…"
+msgstr "Baixando a lista de grupos…"
+
+#, c-format
+msgid "Downloading the descriptions of %u groups…"
+msgstr "Baixando as descrições de %u grupos…"
+
+#, c-format
+msgid "%s: headers %lld of %lld…"
+msgstr "%s: cabeçalhos %lld de %lld…"
+
+#, c-format
+msgid "Updating “%s”…"
+msgstr "Atualizando “%s”…"
+
+msgid "The entry is no longer in the cache"
+msgstr "A entrada não está mais no cache"
+
+msgid "Could not connect to the server"
+msgstr "Não foi possível conectar com o servidor"
+
+msgid "Connection error"
+msgstr "Erro de conexão"
+
+#, c-format
+msgid "Connected (%s). %s"
+msgstr "Conectado (%s). %s"
+
+msgid "Posting is allowed."
+msgstr "É possível publicar."
+
+msgid "Read only."
+msgstr "Somente leitura."
+
+msgid " Logged in."
+msgstr " Sessão iniciada."
+
+#, c-format
+msgid ""
+"\n"
+"Capabilities: %s"
+msgstr ""
+"\n"
+"Capacidades: %s"
+
+msgid "today %H:%M"
+msgstr "hoje %H:%M"
+
+msgid "yesterday %H:%M"
+msgstr "ontem %H:%M"
+
+msgid "▾ fold the quote\n"
+msgstr "▾ recolher a citação\n"
+
+#, c-format
+msgid "▸ %d more lines of quote\n"
+msgstr "▸ mais %d linhas da citação\n"
+
+msgid "● new  "
+msgstr "● novo  "
+
+#, c-format
+msgid "   · replies to %s"
+msgstr "   · responde a %s"
+
+msgid "↗ Open"
+msgstr "↗ Abrir"
+
+msgid "↩ Reply"
+msgstr "↩ Responder"
+
+#, c-format
+msgid "Could not download the message: %s\n"
+msgstr "Não foi possível baixar a mensagem: %s\n"
+
+msgid "Downloading the message…\n"
+msgstr "Baixando a mensagem…\n"
+
+#, c-format
+msgid "Feed %s\n"
+msgstr "Feed %s\n"
+
+msgid "tree view"
+msgstr "visualização em árvore"
+
+msgid "conversation by date"
+msgstr "conversa por data"
