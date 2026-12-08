@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: otternews\n"
 "Report-Msgid-Bugs-To: https://github.com/asterismo/otternews/issues\n"
-"POT-Creation-Date: 2026-12-08 10:36-0300\n"
+"POT-Creation-Date: 2026-12-08 11:25-0300\n"
 "PO-Revision-Date: 2026-12-08 10:30-0300\n"
 "Last-Translator: Sculptor Astro Soft\n"
 "Language-Team: German\n"
@@ -16,7 +16,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/main.c:45
+#: src/main.c:46
 #, c-format
 msgid ""
 "Usage: %s\n"
@@ -29,11 +29,19 @@ msgstr ""
 "Newsreader (Usenet/NNTP) und RSS/Atom-Feeds, nur Text.\n"
 "Einstellungen in ~/.config/otternews/, Cache in ~/.local/share/otternews/.\n"
 
-#: src/mainwin.c:269
+#: src/tbstyle.c:207
+msgid "_Compact Toolbar"
+msgstr ""
+
+#: src/tbstyle.c:211
+msgid "Only small icons in the toolbar, without the names"
+msgstr ""
+
+#: src/mainwin.c:270
 msgid "<b>RSS Feeds</b>"
 msgstr "<b>RSS-Feeds</b>"
 
-#: src/mainwin.c:373
+#: src/mainwin.c:374
 #, c-format
 msgid ""
 "<b>%s</b>\n"
@@ -48,58 +56,58 @@ msgstr[1] ""
 "<b>%s</b>\n"
 "Begonnen von %s · %u Nachrichten"
 
-#: src/mainwin.c:377
+#: src/mainwin.c:378
 msgid "no replies"
 msgstr "keine Antworten"
 
-#: src/mainwin.c:378
+#: src/mainwin.c:379
 #, c-format
 msgid "%d reply"
 msgid_plural "%d replies"
 msgstr[0] "%d Antwort"
 msgstr[1] "%d Antworten"
 
-#: src/mainwin.c:426 src/mainwin.c:2325
+#: src/mainwin.c:427 src/mainwin.c:2333
 msgid "<b>Topics</b>"
 msgstr "<b>Themen</b>"
 
-#: src/mainwin.c:437
+#: src/mainwin.c:438
 #, c-format
 msgid "%u entry"
 msgid_plural "%u entries"
 msgstr[0] "%u Eintrag"
 msgstr[1] "%u Einträge"
 
-#: src/mainwin.c:438
+#: src/mainwin.c:439
 #, c-format
 msgid "%u topic"
 msgid_plural "%u topics"
 msgstr[0] "%u Thema"
 msgstr[1] "%u Themen"
 
-#: src/mainwin.c:440
+#: src/mainwin.c:441
 #, c-format
 msgid "%u unread"
 msgstr "%u ungelesen"
 
-#: src/mainwin.c:441
+#: src/mainwin.c:442
 #, c-format
 msgid "%u with new messages"
 msgstr "%u mit neuen Nachrichten"
 
-#: src/mainwin.c:444
+#: src/mainwin.c:445
 msgid " shown"
 msgstr " angezeigt"
 
-#: src/mainwin.c:634 src/mainwin.c:886
+#: src/mainwin.c:635 src/mainwin.c:887
 msgid "Choose an entry from the list."
 msgstr "Wählen Sie einen Eintrag aus der Liste."
 
-#: src/mainwin.c:635
+#: src/mainwin.c:636
 msgid "Downloading the feed…"
 msgstr "Feed wird geladen…"
 
-#: src/mainwin.c:639
+#: src/mainwin.c:640
 msgid ""
 "RSS and Atom feeds\n"
 "\n"
@@ -119,15 +127,15 @@ msgstr ""
 "Adresse des Feeds oder der Seite, die ihn anbietet, genügt). Eine OPML-Liste "
 "lässt sich auch über das Menü Datei importieren."
 
-#: src/mainwin.c:650 src/mainwin.c:887
+#: src/mainwin.c:651 src/mainwin.c:888
 msgid "Choose a topic from the list."
 msgstr "Wählen Sie ein Thema aus der Liste."
 
-#: src/mainwin.c:651
+#: src/mainwin.c:652
 msgid "Downloading the group's headers…"
 msgstr "Kopfzeilen der Gruppe werden geladen…"
 
-#: src/mainwin.c:659
+#: src/mainwin.c:660
 #, c-format
 msgid ""
 "%s\n"
@@ -139,11 +147,11 @@ msgstr ""
 "Wählen Sie links eine Gruppe oder abonnieren Sie weitere mit der "
 "Schaltfläche „Gruppen“."
 
-#: src/mainwin.c:694
+#: src/mainwin.c:695
 msgid "Password"
 msgstr "Passwort"
 
-#: src/mainwin.c:701
+#: src/mainwin.c:702
 #, c-format
 msgid ""
 "<b>Password of %s on %s</b>\n"
@@ -152,20 +160,20 @@ msgstr ""
 "<b>Passwort von %s auf %s</b>\n"
 "%s"
 
-#: src/mainwin.c:713
+#: src/mainwin.c:714
 msgid "_Remember the password"
 msgstr "Passwort _merken"
 
-#: src/mainwin.c:739 src/sync.c:218
+#: src/mainwin.c:740 src/sync.c:218
 msgid "The password is missing"
 msgstr "Das Passwort fehlt"
 
-#: src/mainwin.c:760 src/nntp.c:255
+#: src/mainwin.c:761 src/nntp.c:255
 #, c-format
 msgid "The certificate of %s is not trusted"
 msgstr "Das Zertifikat von %s ist nicht vertrauenswürdig"
 
-#: src/mainwin.c:762
+#: src/mainwin.c:763
 #, c-format
 msgid ""
 "%s\n"
@@ -184,79 +192,79 @@ msgstr ""
 "selbstsigniertem Zertifikat), können Sie genau dieses Zertifikat "
 "akzeptieren. Ändert es sich, fragt OtterNews erneut."
 
-#: src/mainwin.c:768 src/serverdlg.c:219
+#: src/mainwin.c:769 src/serverdlg.c:219
 msgid "_Accept This Certificate"
 msgstr "Dieses Zertifikat _akzeptieren"
 
-#: src/mainwin.c:779
+#: src/mainwin.c:780
 #, c-format
 msgid "%s: connection cancelled (untrusted certificate)"
 msgstr "%s: Verbindung abgebrochen (nicht vertrauenswürdiges Zertifikat)"
 
-#: src/mainwin.c:814
+#: src/mainwin.c:815
 msgid "RSS Feeds"
 msgstr "RSS-Feeds"
 
-#: src/mainwin.c:821
+#: src/mainwin.c:822
 #, c-format
 msgid "%s: connected"
 msgstr "%s: verbunden"
 
-#: src/mainwin.c:842
+#: src/mainwin.c:843
 #, c-format
 msgid "%s: port %d uses STARTTLS; the settings were corrected"
 msgstr "%s: Port %d verwendet STARTTLS; die Einstellungen wurden korrigiert"
 
-#: src/mainwin.c:847
+#: src/mainwin.c:848
 #, c-format
 msgid "%s: list of %lld groups up to date"
 msgstr "%s: Liste mit %lld Gruppen aktuell"
 
-#: src/mainwin.c:888
+#: src/mainwin.c:889
 msgid "This feed has no entries."
 msgstr "Dieser Feed hat keine Einträge."
 
-#: src/mainwin.c:889
+#: src/mainwin.c:890
 msgid "This group has no messages yet."
 msgstr "Diese Gruppe hat noch keine Nachrichten."
 
-#: src/mainwin.c:908
+#: src/mainwin.c:909
 #, c-format
 msgid "%s: up to date"
 msgstr "%s: aktuell"
 
-#: src/mainwin.c:928
+#: src/mainwin.c:929
 msgid "Open"
 msgstr "Öffnen"
 
-#: src/mainwin.c:928 src/mainwin.c:2232
+#: src/mainwin.c:929 src/mainwin.c:2239
 msgid "Reply"
 msgstr "Antworten"
 
-#: src/mainwin.c:932
+#: src/mainwin.c:933
 msgid "Open the entry in the browser (Ctrl+R)"
 msgstr "Eintrag im Browser öffnen (Strg+R)"
 
-#: src/mainwin.c:933 src/mainwin.c:2233
+#: src/mainwin.c:934 src/mainwin.c:2240
 msgid "Reply to the selected message, or to the last one of the topic (Ctrl+R)"
 msgstr ""
 "Auf die markierte Nachricht antworten oder auf die letzte des Themas (Strg+R)"
 
-#: src/mainwin.c:941
+#: src/mainwin.c:942
 msgid "There are no servers or feeds: add one in the Edit menu."
 msgstr ""
 "Es gibt keine Server oder Feeds: Fügen Sie einen im Menü Bearbeiten hinzu."
 
-#: src/mainwin.c:945
+#: src/mainwin.c:946
 msgid "Checking for new messages…"
 msgstr "Neue Nachrichten werden gesucht…"
 
-#: src/mainwin.c:970
+#: src/mainwin.c:971
 #, c-format
 msgid "Message posted to %s"
 msgstr "Nachricht in %s veröffentlicht"
 
-#: src/mainwin.c:998
+#: src/mainwin.c:999
 msgid ""
 "This group is moderated: the message goes first to the moderator and appears "
 "once approved."
@@ -264,7 +272,7 @@ msgstr ""
 "Diese Gruppe ist moderiert: Die Nachricht geht zuerst an den Moderator und "
 "erscheint nach der Freigabe."
 
-#: src/mainwin.c:1001
+#: src/mainwin.c:1002
 msgid ""
 "The server marks this group as read only: it will most likely reject the "
 "message."
@@ -272,7 +280,7 @@ msgstr ""
 "Der Server kennzeichnet diese Gruppe als schreibgeschützt: Er wird die "
 "Nachricht wahrscheinlich ablehnen."
 
-#: src/mainwin.c:1046
+#: src/mainwin.c:1047
 msgid ""
 "The author asked for replies by email (“Followup-To: poster”). OtterNews "
 "does not send email: if you post, the reply goes to the group."
@@ -281,70 +289,70 @@ msgstr ""
 "OtterNews verschickt keine E-Mails: Wenn Sie veröffentlichen, geht die "
 "Antwort an die Gruppe."
 
-#: src/mainwin.c:1061
+#: src/mainwin.c:1062
 msgid ""
 "The message has not finished downloading: the reply starts without a quote."
 msgstr ""
 "Die Nachricht ist noch nicht vollständig geladen: Die Antwort beginnt ohne "
 "Zitat."
 
-#: src/mainwin.c:1090
+#: src/mainwin.c:1091
 msgid "This entry has no link"
 msgstr "Dieser Eintrag hat keinen Link"
 
-#: src/mainwin.c:1094
+#: src/mainwin.c:1095
 #, c-format
 msgid "Opening %s"
 msgstr "%s wird geöffnet"
 
-#: src/mainwin.c:1096 src/threadview.c:831
+#: src/mainwin.c:1097 src/threadview.c:831
 msgid "Could not open the browser"
 msgstr "Der Browser konnte nicht geöffnet werden"
 
-#: src/mainwin.c:1162
+#: src/mainwin.c:1163
 #, c-format
 msgid "No topics with new messages left in %s"
 msgstr "Keine Themen mit neuen Nachrichten mehr in %s"
 
-#: src/mainwin.c:1163
+#: src/mainwin.c:1164
 msgid "this group"
 msgstr "dieser Gruppe"
 
-#: src/mainwin.c:1260
+#: src/mainwin.c:1261
 msgid "otternews-backup-%Y-%m-%d.conf"
 msgstr "otternews-sicherung-%Y-%m-%d.conf"
 
-#: src/mainwin.c:1264
+#: src/mainwin.c:1265
 msgid "There is nothing to export yet"
 msgstr "Es gibt noch nichts zu exportieren"
 
-#: src/mainwin.c:1265
+#: src/mainwin.c:1266
 msgid "First add a server or a feed."
 msgstr "Fügen Sie zuerst einen Server oder einen Feed hinzu."
 
-#: src/mainwin.c:1269
+#: src/mainwin.c:1270
 msgid "Export Settings"
 msgstr "Einstellungen exportieren"
 
-#: src/mainwin.c:1277
+#: src/mainwin.c:1278
 msgid "Include the _passwords (they stay in plain text inside the file)"
 msgstr "_Passwörter einschließen (sie stehen im Klartext in der Datei)"
 
-#: src/mainwin.c:1288 src/mainwin.c:1353
+#: src/mainwin.c:1289 src/mainwin.c:1354
 #, c-format
 msgid "%u server"
 msgid_plural "%u servers"
 msgstr[0] "%u Server"
 msgstr[1] "%u Server"
 
-#: src/mainwin.c:1289 src/mainwin.c:1355
+#: src/mainwin.c:1290 src/mainwin.c:1356
 #, c-format
 msgid "%u RSS feed"
 msgid_plural "%u RSS feeds"
 msgstr[0] "%u RSS-Feed"
 msgstr[1] "%u RSS-Feeds"
 
-#: src/mainwin.c:1291
+#: src/mainwin.c:1292
 #, c-format
 msgid ""
 "Saved %s with their identities, subscriptions and read marks, %s and the "
@@ -357,7 +365,7 @@ msgstr ""
 "\n"
 "%s"
 
-#: src/mainwin.c:1293
+#: src/mainwin.c:1294
 #, c-format
 msgid ""
 "Saved %s with their identities, subscriptions and read marks, %s and the "
@@ -370,44 +378,44 @@ msgstr ""
 "\n"
 "%s"
 
-#: src/mainwin.c:1295
+#: src/mainwin.c:1296
 msgid "Settings exported"
 msgstr "Einstellungen exportiert"
 
-#: src/mainwin.c:1300 src/feeddlg.c:359
+#: src/mainwin.c:1301 src/feeddlg.c:359
 msgid "Could not export"
 msgstr "Export nicht möglich"
 
-#: src/mainwin.c:1322
+#: src/mainwin.c:1323
 msgid "Import Settings"
 msgstr "Einstellungen importieren"
 
-#: src/mainwin.c:1328
+#: src/mainwin.c:1329
 msgid "OtterNews backups (*.conf)"
 msgstr "OtterNews-Sicherungen (*.conf)"
 
-#: src/mainwin.c:1332 src/feeddlg.c:281
+#: src/mainwin.c:1333 src/feeddlg.c:281
 msgid "All files"
 msgstr "Alle Dateien"
 
-#: src/mainwin.c:1342
+#: src/mainwin.c:1343
 msgid "Could not read the backup"
 msgstr "Die Sicherung konnte nicht gelesen werden"
 
-#: src/mainwin.c:1349
+#: src/mainwin.c:1350
 msgid "Import this backup?"
 msgstr "Diese Sicherung importieren?"
 
-#: src/mainwin.c:1351
+#: src/mainwin.c:1352
 #, c-format
 msgid "Backup from %s"
 msgstr "Sicherung vom %s"
 
-#: src/mainwin.c:1352
+#: src/mainwin.c:1353
 msgid "Backup"
 msgstr "Sicherung"
 
-#: src/mainwin.c:1358
+#: src/mainwin.c:1359
 #, c-format
 msgid ""
 "%s with %s and %s, %s.\n"
@@ -422,36 +430,36 @@ msgstr ""
 "und Benutzer), werden aktualisiert, die anderen hinzugefügt, und Abonnements "
 "und Gelesen-Markierungen werden mit den vorhandenen zusammengeführt."
 
-#: src/mainwin.c:1361
+#: src/mainwin.c:1362
 msgid "with passwords"
 msgstr "mit Passwörtern"
 
-#: src/mainwin.c:1361
+#: src/mainwin.c:1362
 msgid "without passwords"
 msgstr "ohne Passwörter"
 
-#: src/mainwin.c:1366
+#: src/mainwin.c:1367
 msgid "Also use its _preferences (view, network, writing)"
 msgstr "Auch ihre _Einstellungen übernehmen (Ansicht, Netzwerk, Schreiben)"
 
-#: src/mainwin.c:1374
+#: src/mainwin.c:1375
 msgid "_Import"
 msgstr "_Importieren"
 
-#: src/mainwin.c:1386
+#: src/mainwin.c:1387
 msgid "Could not import"
 msgstr "Import nicht möglich"
 
-#: src/mainwin.c:1397
+#: src/mainwin.c:1398
 #, c-format
 msgid "Backup imported: new servers or feeds: %u; updated: %u"
 msgstr "Sicherung importiert: neue Server oder Feeds: %u; aktualisiert: %u"
 
-#: src/mainwin.c:1406
+#: src/mainwin.c:1407
 msgid "Preferences"
 msgstr "Einstellungen"
 
-#: src/mainwin.c:1415
+#: src/mainwin.c:1416
 msgid ""
 "Articles to download the first time\n"
 "a group is opened:"
@@ -459,7 +467,7 @@ msgstr ""
 "Artikel, die beim ersten Öffnen\n"
 "einer Gruppe geladen werden:"
 
-#: src/mainwin.c:1422
+#: src/mainwin.c:1423
 msgid ""
 "Check for new messages every\n"
 "(minutes, 0 = only by hand):"
@@ -467,7 +475,7 @@ msgstr ""
 "Nach neuen Nachrichten suchen alle\n"
 "(Minuten, 0 = nur von Hand):"
 
-#: src/mainwin.c:1429
+#: src/mainwin.c:1430
 msgid ""
 "Delete from the cache the messages not\n"
 "opened for (days, 0 = never):"
@@ -475,15 +483,15 @@ msgstr ""
 "Nachrichten aus dem Cache löschen, die nicht\n"
 "geöffnet wurden seit (Tage, 0 = nie):"
 
-#: src/mainwin.c:1436
+#: src/mainwin.c:1437
 msgid "_Wrap messages at 72 columns when posting"
 msgstr "Nachrichten beim Veröffentlichen bei 72 Spalten _umbrechen"
 
-#: src/mainwin.c:1566
+#: src/mainwin.c:1567
 msgid "no matches"
 msgstr "keine Treffer"
 
-#: src/mainwin.c:1568
+#: src/mainwin.c:1569
 #, c-format
 msgid "%d match"
 msgid_plural "%d matches"
@@ -491,16 +499,16 @@ msgstr[0] "%d Treffer"
 msgstr[1] "%d Treffer"
 
 #. TRANSLATORS: «3 de 12» coincidencias, en la barra de estado
-#: src/mainwin.c:1571
+#: src/mainwin.c:1572
 #, c-format
 msgid "%d of %d"
 msgstr "%d von %d"
 
-#: src/mainwin.c:1667
+#: src/mainwin.c:1668
 msgid "Find in topic:"
 msgstr "Im Thema suchen:"
 
-#: src/mainwin.c:1672
+#: src/mainwin.c:1673
 msgid ""
 "Find in the open topic (Ctrl+F). Enter or F3: next; Shift+Enter or Shift+F3: "
 "previous; Esc: close."
@@ -508,31 +516,31 @@ msgstr ""
 "Im geöffneten Thema suchen (Strg+F). Eingabe oder F3: nächster; "
 "Umschalt+Eingabe oder Umschalt+F3: vorheriger; Esc: schließen."
 
-#: src/mainwin.c:1682
+#: src/mainwin.c:1683
 msgid "Previous match (Shift+F3)"
 msgstr "Vorheriger Treffer (Umschalt+F3)"
 
-#: src/mainwin.c:1689
+#: src/mainwin.c:1690
 msgid "Next match (F3)"
 msgstr "Nächster Treffer (F3)"
 
-#: src/mainwin.c:1703
+#: src/mainwin.c:1704
 msgid "Stop finding (Esc)"
 msgstr "Suche beenden (Esc)"
 
-#: src/mainwin.c:1761
+#: src/mainwin.c:1762
 msgid "That group or feed is no longer in the list"
 msgstr "Diese Gruppe oder dieser Feed ist nicht mehr in der Liste"
 
-#: src/mainwin.c:1784
+#: src/mainwin.c:1785
 msgid "That topic is no longer in the cache"
 msgstr "Dieses Thema ist nicht mehr im Zwischenspeicher"
 
-#: src/mainwin.c:1817
+#: src/mainwin.c:1818
 msgid "License: GNU GPL version 3 or later"
 msgstr "Lizenz: GNU GPL Version 3 oder neuer"
 
-#: src/mainwin.c:1822
+#: src/mainwin.c:1826
 msgid ""
 "Newsgroup reader (Usenet/NNTP), text only,\n"
 "with topics like in a forum."
@@ -540,267 +548,267 @@ msgstr ""
 "Newsreader (Usenet/NNTP), nur Text,\n"
 "mit Themen wie in einem Forum."
 
-#: src/mainwin.c:2015 src/mainwin.c:2036
+#: src/mainwin.c:2021 src/mainwin.c:2042
 msgid "_Refresh"
 msgstr "_Aktualisieren"
 
-#: src/mainwin.c:2016 src/mainwin.c:2039
+#: src/mainwin.c:2022 src/mainwin.c:2045
 msgid "_Mark All as Read"
 msgstr "Alles als gelesen _markieren"
 
-#: src/mainwin.c:2018
+#: src/mainwin.c:2024
 msgid "Open the _Site"
 msgstr "_Website öffnen"
 
-#: src/mainwin.c:2019
+#: src/mainwin.c:2025
 msgid "Re_name…"
 msgstr "_Umbenennen…"
 
-#: src/mainwin.c:2022
+#: src/mainwin.c:2028
 msgid "_Remove the Feed"
 msgstr "Feed _entfernen"
 
-#: src/mainwin.c:2024
+#: src/mainwin.c:2030
 msgid "_Add Feed…"
 msgstr "Feed _hinzufügen…"
 
-#: src/mainwin.c:2025
+#: src/mainwin.c:2031
 msgid "Refresh _All"
 msgstr "_Alle aktualisieren"
 
-#: src/mainwin.c:2028
+#: src/mainwin.c:2034
 msgid "_Import OPML…"
 msgstr "OPML _importieren…"
 
-#: src/mainwin.c:2029
+#: src/mainwin.c:2035
 msgid "_Export OPML…"
 msgstr "OPML _exportieren…"
 
-#: src/mainwin.c:2038 src/mainwin.c:2131
+#: src/mainwin.c:2044 src/mainwin.c:2137
 msgid "_New Topic…"
 msgstr "_Neues Thema…"
 
-#: src/mainwin.c:2042
+#: src/mainwin.c:2048
 msgid "_Unsubscribe"
 msgstr "_Abbestellen"
 
-#: src/mainwin.c:2044 src/mainwin.c:2170
+#: src/mainwin.c:2050 src/mainwin.c:2176
 msgid "_Groups…"
 msgstr "_Gruppen…"
 
-#: src/mainwin.c:2045
+#: src/mainwin.c:2051
 msgid "_Edit Server…"
 msgstr "Server _bearbeiten…"
 
-#: src/mainwin.c:2068
+#: src/mainwin.c:2074
 msgid "_Open in the Browser"
 msgstr "Im _Browser öffnen"
 
-#: src/mainwin.c:2070 src/mainwin.c:2133
+#: src/mainwin.c:2076 src/mainwin.c:2139
 msgid "_Reply…"
 msgstr "_Antworten…"
 
-#: src/mainwin.c:2072
+#: src/mainwin.c:2078
 msgid "Mark as _Read"
 msgstr "Als _gelesen markieren"
 
-#: src/mainwin.c:2074
+#: src/mainwin.c:2080
 msgid "Mark as _Unread"
 msgstr "Als _ungelesen markieren"
 
-#: src/mainwin.c:2128
+#: src/mainwin.c:2134
 msgid "_Check for New Messages"
 msgstr "Nach neuen Nachrichten _suchen"
 
-#: src/mainwin.c:2136
+#: src/mainwin.c:2142
 msgid "_Export Settings…"
 msgstr "Einstellungen _exportieren…"
 
-#: src/mainwin.c:2138
+#: src/mainwin.c:2144
 msgid "_Import Settings…"
 msgstr "Einstellungen _importieren…"
 
-#: src/mainwin.c:2140
+#: src/mainwin.c:2146
 msgid "Import _Feeds (OPML)…"
 msgstr "_Feeds importieren (OPML)…"
 
-#: src/mainwin.c:2141
+#: src/mainwin.c:2147
 msgid "Export F_eeds (OPML)…"
 msgstr "Feeds e_xportieren (OPML)…"
 
-#: src/mainwin.c:2143
+#: src/mainwin.c:2149
 msgid "_Quit"
 msgstr "_Beenden"
 
-#: src/mainwin.c:2145
+#: src/mainwin.c:2151
 msgid "_File"
 msgstr "_Datei"
 
-#: src/mainwin.c:2148
+#: src/mainwin.c:2154
 msgid "_Find in Topic"
 msgstr "Im Thema _suchen"
 
-#: src/mainwin.c:2150
+#: src/mainwin.c:2156
 msgid "Find _Next"
 msgstr "_Weitersuchen"
 
-#: src/mainwin.c:2151
+#: src/mainwin.c:2157
 msgid "Find _Previous"
 msgstr "_Rückwärts suchen"
 
-#: src/mainwin.c:2153
+#: src/mainwin.c:2159
 msgid "Filter _Topics"
 msgstr "Themen _filtern"
 
-#: src/mainwin.c:2155
+#: src/mainwin.c:2161
 msgid "Find in _All Groups and Feeds…"
 msgstr "In _allen Gruppen und Feeds suchen…"
 
-#: src/mainwin.c:2158
+#: src/mainwin.c:2164
 msgid "_Next Topic with New Messages"
 msgstr "_Nächstes Thema mit Neuem"
 
-#: src/mainwin.c:2161
+#: src/mainwin.c:2167
 msgid "Mark the Topic as _Read"
 msgstr "Thema als _gelesen markieren"
 
-#: src/mainwin.c:2164
+#: src/mainwin.c:2170
 msgid "Mark the Topic as _Unread"
 msgstr "Thema als _ungelesen markieren"
 
-#: src/mainwin.c:2167
+#: src/mainwin.c:2173
 msgid "Mark the _Whole Group as Read"
 msgstr "_Ganze Gruppe als gelesen markieren"
 
-#: src/mainwin.c:2172
+#: src/mainwin.c:2178
 msgid "S_ervers…"
 msgstr "S_erver…"
 
-#: src/mainwin.c:2173
+#: src/mainwin.c:2179
 msgid "_Add Server…"
 msgstr "Server _hinzufügen…"
 
-#: src/mainwin.c:2174
+#: src/mainwin.c:2180
 msgid "Add RSS _Feed…"
 msgstr "RSS-_Feed hinzufügen…"
 
-#: src/mainwin.c:2177
+#: src/mainwin.c:2183
 msgid "_Preferences…"
 msgstr "_Einstellungen…"
 
-#: src/mainwin.c:2179
+#: src/mainwin.c:2185
 msgid "_Edit"
 msgstr "_Bearbeiten"
 
-#: src/mainwin.c:2183
+#: src/mainwin.c:2189
 msgid "Topic as _Conversation (by Date)"
 msgstr "Thema als _Unterhaltung (nach Datum)"
 
-#: src/mainwin.c:2184
+#: src/mainwin.c:2190
 msgid "Topic as Reply _Tree"
 msgstr "Thema als Antwort_baum"
 
-#: src/mainwin.c:2192
+#: src/mainwin.c:2198
 msgid "Change Topic _View"
 msgstr "Themen_ansicht wechseln"
 
-#: src/mainwin.c:2195
+#: src/mainwin.c:2201
 msgid "Only Topics with _New Messages"
 msgstr "Nur Themen mit _neuen Nachrichten"
 
-#: src/mainwin.c:2197
+#: src/mainwin.c:2203
 msgid "Unfold All _Quotes"
 msgstr "Alle _Zitate aufklappen"
 
-#: src/mainwin.c:2198
+#: src/mainwin.c:2204
 msgid "_Fixed-Width Text"
 msgstr "Text mit _fester Breite"
 
-#: src/mainwin.c:2199
+#: src/mainwin.c:2207
 msgid "_View"
 msgstr "_Ansicht"
 
-#: src/mainwin.c:2202
+#: src/mainwin.c:2210
 msgid "_About OtterNews"
 msgstr "_Über OtterNews"
 
-#: src/mainwin.c:2203
+#: src/mainwin.c:2211
 msgid "_Help"
 msgstr "_Hilfe"
 
-#: src/mainwin.c:2225
+#: src/mainwin.c:2232
 msgid "Refresh"
 msgstr "Aktualisieren"
 
-#: src/mainwin.c:2226
+#: src/mainwin.c:2233
 msgid "Check for new messages in the subscribed groups (F5)"
 msgstr "In den abonnierten Gruppen nach neuen Nachrichten suchen (F5)"
 
-#: src/mainwin.c:2229 src/compose.c:242
+#: src/mainwin.c:2236 src/compose.c:242
 msgid "New Topic"
 msgstr "Neues Thema"
 
-#: src/mainwin.c:2230
+#: src/mainwin.c:2237
 msgid "Start a new topic in the group (Ctrl+N)"
 msgstr "Ein neues Thema in der Gruppe beginnen (Strg+N)"
 
-#: src/mainwin.c:2236
+#: src/mainwin.c:2243
 msgid "All Read"
 msgstr "Alles gelesen"
 
-#: src/mainwin.c:2237
+#: src/mainwin.c:2244
 msgid "Mark the whole group as read (Ctrl+Shift+M)"
 msgstr "Die ganze Gruppe als gelesen markieren (Strg+Umschalt+M)"
 
-#: src/mainwin.c:2239
+#: src/mainwin.c:2246
 msgid "Search"
 msgstr "Suchen"
 
-#: src/mainwin.c:2240
+#: src/mainwin.c:2247
 msgid "Find in all groups and feeds (Ctrl+Shift+F)"
 msgstr "In allen Gruppen und Feeds suchen (Strg+Umschalt+F)"
 
-#: src/mainwin.c:2243
+#: src/mainwin.c:2250
 msgid "Groups"
 msgstr "Gruppen"
 
-#: src/mainwin.c:2244
+#: src/mainwin.c:2251
 msgid "See the server's list of groups and subscribe (Ctrl+G)"
 msgstr "Die Gruppenliste des Servers ansehen und abonnieren (Strg+G)"
 
-#: src/mainwin.c:2246
+#: src/mainwin.c:2253
 msgid "Servers"
 msgstr "Server"
 
-#: src/mainwin.c:2247
+#: src/mainwin.c:2254
 msgid "Add, edit or remove news servers"
 msgstr "News-Server hinzufügen, bearbeiten oder entfernen"
 
-#: src/mainwin.c:2248
+#: src/mainwin.c:2255
 msgid "RSS Feed"
 msgstr "RSS-Feed"
 
-#: src/mainwin.c:2249
+#: src/mainwin.c:2256
 msgid "Add an RSS or Atom feed (Ctrl+L)"
 msgstr "Einen RSS- oder Atom-Feed hinzufügen (Strg+L)"
 
-#: src/mainwin.c:2275
+#: src/mainwin.c:2283
 msgid "Servers and groups"
 msgstr "Server und Gruppen"
 
-#: src/mainwin.c:2308
+#: src/mainwin.c:2316
 msgid "Topic (by latest activity)"
 msgstr "Thema (nach letzter Aktivität)"
 
-#: src/mainwin.c:2315
+#: src/mainwin.c:2323
 msgid "New"
 msgstr "Neu"
 
-#: src/mainwin.c:2338
+#: src/mainwin.c:2346
 msgid "Clear the search"
 msgstr "Suche löschen"
 
-#: src/mainwin.c:2339
+#: src/mainwin.c:2347
 msgid ""
 "Filter topics (Ctrl+K). Case and accents do not matter. “Text” searches the "
 "messages already downloaded."
@@ -808,19 +816,19 @@ msgstr ""
 "Themen filtern (Strg+K). Groß-/Kleinschreibung und Akzente sind egal. „Im "
 "Text“ durchsucht die schon heruntergeladenen Nachrichten."
 
-#: src/mainwin.c:2347 src/searchdlg.c:421
+#: src/mainwin.c:2355 src/searchdlg.c:421
 msgid "in the subject"
 msgstr "im Betreff"
 
-#: src/mainwin.c:2348 src/searchdlg.c:422
+#: src/mainwin.c:2356 src/searchdlg.c:422
 msgid "by author"
 msgstr "nach Autor"
 
-#: src/mainwin.c:2349 src/searchdlg.c:423
+#: src/mainwin.c:2357 src/searchdlg.c:423
 msgid "in the text"
 msgstr "im Text"
 
-#: src/mainwin.c:2420
+#: src/mainwin.c:2428
 msgid ""
 "Welcome to OtterNews.\n"
 "\n"
@@ -830,15 +838,15 @@ msgstr ""
 "\n"
 "Wählen Sie links eine Gruppe."
 
-#: src/mainwin.c:2421
+#: src/mainwin.c:2429
 msgid "Ready."
 msgstr "Bereit."
 
-#: src/mainwin.c:2436
+#: src/mainwin.c:2444
 msgid "There is no news server yet"
 msgstr "Es gibt noch keinen News-Server"
 
-#: src/mainwin.c:2438
+#: src/mainwin.c:2446
 msgid ""
 "To start reading right away, without an account, there is the tilde.club "
 "server (news.tilde.club, with SSL/TLS), which shares the tilde.* groups with "
@@ -859,15 +867,15 @@ msgstr ""
 "Um nur RSS- oder Atom-Feeds zu lesen, wählen Sie „Später“ und benutzen die "
 "Schaltfläche „RSS-Feed“."
 
-#: src/mainwin.c:2444
+#: src/mainwin.c:2452
 msgid "_Later"
 msgstr "_Später"
 
-#: src/mainwin.c:2445
+#: src/mainwin.c:2453
 msgid "_Other Server…"
 msgstr "_Anderer Server…"
 
-#: src/mainwin.c:2446
+#: src/mainwin.c:2454
 msgid "_Read tilde.club"
 msgstr "tilde.club _lesen"
 

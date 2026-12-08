@@ -11,6 +11,7 @@
 #include <string.h>
 #include <gtk/gtk.h>
 #include "mainwin.h"
+#include "tbstyle.h"
 #include "server.h"
 #include "feeds.h"
 #include "prefs.h"
@@ -53,6 +54,7 @@ main(int argc, char **argv)
         return 0;
     }
     gtk_init(&argc, &argv);
+    tbstyle_init("otternews");   /* barra normal o compacta */
     g_set_application_name("OtterNews");
     g_set_prgname("otternews");
 

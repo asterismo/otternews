@@ -37,7 +37,7 @@ $(warning Aviso: no se encontró glib-networking en $(GIOMODDIR): sin él no hay
 endif
 endif
 
-SRC = src/main.c src/mainwin.c src/threadview.c src/compose.c src/serverdlg.c \
+SRC = src/main.c src/tbstyle.c src/mainwin.c src/threadview.c src/compose.c src/serverdlg.c \
       src/groupsdlg.c src/icons.c src/prefs.c src/server.c src/newsrc.c src/backup.c \
       src/store.c src/sync.c src/nntp.c src/mime.c src/threader.c \
       src/http.c src/feed.c src/feeds.c src/feeddlg.c src/searchdlg.c
