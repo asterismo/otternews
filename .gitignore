@@ -1,0 +1,6 @@
+otternews
+src/*.o
+tests/test-core
+tests/fake-nntpd
+tools/make-icons
+*.tar.gz

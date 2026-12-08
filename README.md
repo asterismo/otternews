@@ -1,2 +1,220 @@
-# otternews
-A lightweight Usenet/NNTP newsreader in C/GTK2 for the tildeverse: forum-style threads, text only, 32 and 64 bits
+<p align="center"><img src="data/icons/hicolor/128x128/apps/otternews.png" alt="OtterNews" width="128"></p>
+
+# OtterNews
+
+*La nutria flota en el río y lee las noticias.*
+
+Lector de grupos de noticias (Usenet/NNTP), escrito en C con GTK+ 2,
+pensado para los servidores chicos y amables del tildeverso. **Solo texto**:
+nada de binarios, NZB ni descargas grandes, solo conversaciones. Los grupos
+se leen **como un foro**: cada tema con su asunto, quién lo empezó, cuántas
+respuestas tiene y cuándo se movió por última vez.
+
+Licencia: GNU GPL v3 o posterior (ver `COPYING`).
+
+Es de la misma familia que **PelicanMail** (correo), **RhinoChat** (XMPP)
+y **LynxView** (imágenes), y es la versión de escritorio de
+[OtterNews para Android](https://github.com/asterismo/otternews-android).
+
+<p align="center"><img src="data/screenshots/otternews.png" alt="OtterNews con un tema abierto como conversación" width="720"></p>
+
+## Qué hace (versión 0.1.0)
+
+**Tres paneles**, como PelicanMail: servidores y grupos | temas | el tema
+abierto. Los divisores, el tamaño de la ventana, la vista elegida y el
+último grupo abierto se recuerdan.
+
+**Servidores**
+- Varios servidores, cada uno con su **identidad** para publicar (nombre,
+  correo, organización y firma).
+- **TLS** (puerto 563), **STARTTLS** o sin cifrar (puerto 119), y
+  **AUTHINFO USER/PASS**. Si el servidor pide iniciar sesión a mitad de
+  camino (respuesta 480), OtterNews lo hace solo.
+- Botón **Probar conexión**: conecta, inicia sesión y muestra si se puede
+  publicar y qué capacidades tiene el servidor.
+- Certificados verificados con las autoridades del sistema. Si uno no es
+  confiable (lo habitual en un tilde con certificado autofirmado) se muestra
+  su huella SHA-256 y se puede aceptar ese certificado puntual; si cambia,
+  vuelve a preguntar.
+- Si con TLS el puerto resulta hablar texto plano, se pasa a STARTTLS
+  (nunca a una conexión sin cifrar) y se corrige la configuración.
+- Si falta la contraseña o el servidor la rechaza, se pide de nuevo.
+
+**Grupos**
+- Lista de grupos del servidor con sus **descripciones**, cantidad de
+  artículos y estado (moderado, solo lectura). **Búsqueda** por nombre y
+  descripción (sin importar mayúsculas ni tildes) y casillas para
+  **suscribirse**.
+- A la izquierda, los grupos suscriptos con el **número de no leídos**.
+
+**Temas tipo foro**
+- Se bajan solo los **encabezados** (OVER, o XOVER en servidores viejos); el
+  cuerpo de cada mensaje, recién al abrir el tema. La primera vez que se
+  abre un grupo se bajan los últimos 300 artículos (se cambia en
+  *Preferencias*); después, solo lo nuevo.
+- Los temas se arman con el **algoritmo de Jamie Zawinski**: por
+  References, y por asunto para las respuestas que perdieron las
+  referencias. Aguanta referencias rotas o en bucle.
+- Cada tema en dos líneas: el **asunto** y debajo quién lo empezó, cuántas
+  respuestas tiene y la **última actividad**. Los que tienen mensajes nuevos
+  van en **negrita**, con la cantidad a la derecha.
+- **Búsqueda de temas** por asunto, por autor o en el texto (en los
+  mensajes ya bajados), y opción de ver solo los temas con mensajes nuevos.
+
+**El tema abierto**
+- Como **conversación** (por fecha, aclarando a quién responde cada uno) o
+  como **árbol** de respuestas con sangría (`Ctrl+T` cambia).
+- Abrir un tema lo da por leído, como en un foro; los mensajes que eran
+  nuevos quedan marcados con «● nuevo» y la vista **baja hasta el primero**.
+  Si llegan respuestas mientras está abierto, se agregan sin perder el
+  lugar.
+- **Citas** en colores por nivel; las de más de 4 líneas van **plegadas**
+  («▸ 7 líneas más de la cita», clic para verlas). La **firma** va atenuada.
+- Opción de **texto de ancho fijo**, para el arte ASCII.
+
+**Publicar**
+- **Responder** (al mensaje en el que hiciste clic, o al último) y **crear
+  temas**, en texto plano UTF-8. La respuesta lleva el `References`
+  completo (RFC 5537), va a los grupos del `Followup-To` si lo tiene, y se
+  puede poner un `Followup-To` propio.
+- Asuntos y nombres con tildes o emojis se codifican según la RFC 2047.
+- Opción de ajustar las líneas a 72 columnas al publicar (las citas y la
+  firma no se tocan). Avisa si el grupo es moderado o de solo lectura.
+- Lo que publicás no aparece como nuevo.
+
+**MIME**
+- RFC 2047 en encabezados, **quoted-printable**, **base64**, cualquier
+  charset (sin charset declarado se prueba UTF-8 y si no Windows-1252),
+  **format=flowed**, y **multipart**: se muestra la parte de texto y se
+  avisa qué adjuntos no se muestran. Los mensajes que solo traen HTML se
+  pasan a texto.
+
+**Caché y marcas de leído**
+- La red trabaja en **un hilo por servidor**: la ventana nunca se traba, y
+  los mensajes que abrís pasan adelante de las actualizaciones. Busca
+  mensajes nuevos cada 10 minutos (o con `F5`).
+- Encabezados y mensajes quedan en `~/.local/share/otternews/<servidor>/`:
+  sin conexión se puede leer lo ya bajado. Los mensajes que no se abren en
+  90 días se borran solos.
+- Suscripciones y marcas de leído en **formato .newsrc** clásico
+  (`~/.config/otternews/newsrc-<servidor>`), para llevarlas a otro programa
+  o traerlas de uno.
+
+## Atajos de teclado
+
+| Tecla | Función | Tecla | Función |
+|---|---|---|---|
+| `F5` | Buscar mensajes nuevos | `Ctrl+T` | Conversación / árbol |
+| `Ctrl+N` | Nuevo tema | `Ctrl+H` | Solo temas con nuevos |
+| `Ctrl+R` | Responder | `Ctrl+Espacio` | Siguiente tema con nuevos |
+| `Ctrl+Enter` | Publicar (al redactar) | `Ctrl+U` | Marcar el tema como no leído |
+| `Ctrl+F` | Buscar temas | `Ctrl+Mayús+M` | Marcar todo el grupo como leído |
+| `Ctrl+G` | Grupos del servidor | `Ctrl+P` | Preferencias |
+| `Ctrl+Q` | Salir | | |
+
+Con el botón derecho: sobre un grupo, actualizar, nuevo tema, marcar todo
+como leído o desuscribirse; sobre un tema, responder o marcarlo como leído
+o no leído.
+
+## Dependencias
+
+| Paquete | Versión mínima | Slackware 15 |
+|---|---|---|
+| GTK+ 2 | 2.24 | `gtk+2` (serie l) |
+| GLib/GIO | 2.58 | `glib2` (serie l) |
+| glib-networking | — | `glib-networking` (serie l): TLS y STARTTLS |
+
+Todo viene en la instalación completa de Slackware 15.0, de 32 o 64 bits.
+Sin glib-networking el programa compila y funciona, pero solo con
+servidores sin cifrar (el `Makefile` avisa si no lo encuentra). Para
+comprobarlas:
+
+```sh
+pkg-config --modversion gtk+-2.0 gio-2.0
+```
+
+## Compilar y probar
+
+```sh
+make
+./otternews
+```
+
+Para probar sin red hay un servidor NNTP de juguete, con grupos y temas de
+ejemplo (respuestas anidadas, citas, firmas, quoted-printable, base64,
+format=flowed y un adjunto):
+
+```sh
+make test-server          # escucha en 127.0.0.1:11119, sin cifrar
+tests/fake-nntpd -a ana:secreto    # igual, pero pide usuario y contraseña
+```
+
+y en OtterNews se agrega el servidor `127.0.0.1`, puerto `11119`, *sin
+cifrar*. Lo que se publica queda en memoria mientras el servidor corre.
+
+Las pruebas del núcleo (MIME, fechas, hilos y .newsrc) se corren con
+`make check`.
+
+Instalar: `make install` (prefijo `/usr/local`; se cambia con `PREFIX=/usr`).
+Instala también el lanzador `.desktop` y el ícono en todos los tamaños.
+Para desinstalar: `make uninstall`.
+
+Para hacer un paquete de Slackware: `make dist`, copiar el `.tar.gz` a
+`slackbuild/` y correr `./otternews.SlackBuild` como root.
+
+### Dónde guarda cada cosa
+
+```
+~/.config/otternews/servers.conf        servidores e identidades (sin contraseñas)
+~/.config/otternews/passwords           contraseñas, permisos 0600
+~/.config/otternews/newsrc-<servidor>   suscripciones y marcas de leído (.newsrc)
+~/.config/otternews/otternews.conf      preferencias y estado de la ventana
+~/.local/share/otternews/<servidor>/    caché: lista de grupos, encabezados y mensajes
+```
+
+La caché se puede borrar cuando quieras: se vuelve a bajar.
+
+### Ícono
+
+Es pixel art, como el de LynxView y RhinoChat: un dibujo de 16×16 para el
+tamaño más chico y uno de 24×24 para los demás, agrandado sin suavizar. Los
+dibujos están como texto en `tools/make-icons.c` (cada letra es un color);
+para retocarlos se edita ahí y se corre `make icons`, que también escribe
+una versión vectorial para usos grandes en `data/icons/vectorial/` (no se
+instala). Solo usa cairo, que ya viene con GTK.
+
+## Plan
+
+1. ~~Lector: servidores, grupos, temas tipo foro, conversación y árbol~~ ✔
+2. ~~Responder y crear temas, MIME, caché, marcas de leído en .newsrc~~ ✔
+3. Importar y exportar `.newsrc` de otros lectores; servidores tilde
+   conocidos ya cargados
+4. Marcar temas para seguir, filtro de autores y asuntos (kill-file)
+5. Cancelar y reemplazar mensajes propios (Cancel, Supersedes)
+6. Firmar con OpenPGP, como PelicanMail
+
+## Estructura
+
+```
+data/            ícono (PNG de 16 a 256 px y SVG), lanzador .desktop, captura
+slackbuild/      SlackBuild para hacer el paquete .tgz
+tools/           generador del ícono (make icons)
+tests/           pruebas del núcleo (make check) y servidor NNTP de juguete
+src/main.c       arranque
+src/mainwin.c    ventana: menús, barra, servidores y grupos, lista de temas,
+                 búsqueda, contraseñas y certificados
+src/threadview.c el tema abierto: conversación o árbol, citas plegadas, firma
+src/compose.c    redactar: tema nuevo o respuesta
+src/serverdlg.c  servidores: lista, alta, edición, «Probar conexión»
+src/groupsdlg.c  lista de grupos del servidor, búsqueda y suscripciones
+src/sync.c       un hilo por servidor, cola de trabajos con prioridad
+src/nntp.c       cliente NNTP sobre GIO (TLS, STARTTLS, AUTHINFO, OVER…)
+src/mime.c       encabezados, RFC 2047, QP, base64, charsets, flowed,
+                 multipart, fechas, citas y armado del artículo
+src/threader.c   temas a partir de los encabezados (algoritmo de JWZ)
+src/store.c      caché en disco
+src/newsrc.c     suscripciones y marcas de leído (.newsrc)
+src/server.c     servidores: servers.conf y passwords
+src/prefs.c      preferencias
+src/icons.c      íconos de la barra de herramientas dibujados con cairo
+```

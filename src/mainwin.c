@@ -1,0 +1,1742 @@
+/* mainwin.c - ventana principal de OtterNews
+ *
+ * Tres paneles, como PelicanMail: a la izquierda los servidores con sus
+ * grupos suscriptos (y los no leídos), al medio los temas del grupo como
+ * en un foro, a la derecha el tema abierto.
+ *
+ * Copyright (C) 2026 Sculptor Astro Soft
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
+ */
+#include <string.h>
+#include <gtk/gtk.h>
+#include <gdk/gdkkeysyms.h>
+#include "mainwin.h"
+#include "server.h"
+#include "newsrc.h"
+#include "store.h"
+#include "sync.h"
+#include "threader.h"
+#include "threadview.h"
+#include "prefs.h"
+#include "icons.h"
+#include "serverdlg.h"
+#include "groupsdlg.h"
+#include "compose.h"
+#include "otternews.h"
+
+enum { G_ICON, G_MARKUP, G_SERVER, G_GROUP, G_UNREAD, G_N };
+enum { T_MARKUP, T_SUBJECT, T_NEW, T_LAST_SORT, T_UNREAD, T_ROOT, T_TOOLTIP, T_N };
+
+struct _MainWin {
+    GtkWidget     *window, *hpaned, *inner, *status;
+    GtkTreeStore  *gstore;
+    GtkWidget     *gview;
+    GtkListStore  *tstore;
+    GtkWidget     *tview, *topics_title, *search, *search_in;
+    ThreadView    *tv;
+    GtkWidget     *mi_view[2], *mi_unread_only, *mi_expand, *mi_mono;
+    GtkWidget     *tb_new, *tb_reply, *tb_read, *mi_new, *mi_reply;
+    char          *cur_server, *cur_group;
+    GPtrArray     *overviews;      /* Overview* del grupo actual */
+    GPtrArray     *topics;         /* Topic* */
+    GHashTable    *session_pw;     /* id → contraseña escrita en esta sesión */
+    GHashTable    *asking;         /* servidores con un diálogo abierto */
+    GHashTable    *text_cache;     /* msgid → cuerpo en minúsculas (búsqueda) */
+    GHashTable    *own_posts;      /* "servidor\ngrupo": publicamos ahí hace poco */
+    guint          refresh_timer, search_timer;
+    gboolean       syncing_menu, filling;
+};
+
+static void refresh_group_counts(MainWin *mw, const char *sid, const char *group);
+static void load_topics(MainWin *mw, gboolean keep_selection);
+static void update_actions(MainWin *mw);
+
+/* ====================================================================
+ * Utilidades
+ * ==================================================================== */
+
+static void
+set_status(MainWin *mw, const char *fmt, ...)
+{
+    va_list ap;
+    char   *s;
+    va_start(ap, fmt);
+    s = g_strdup_vprintf(fmt, ap);
+    va_end(ap);
+    gtk_statusbar_pop(GTK_STATUSBAR(mw->status), 0);
+    gtk_statusbar_push(GTK_STATUSBAR(mw->status), 0, s);
+    g_free(s);
+}
+
+static const char *
+password_for(MainWin *mw, const Server *s)
+{
+    const char *p = g_hash_table_lookup(mw->session_pw, s->id);
+    return p ? p : s->password;
+}
+
+static void
+start_server(MainWin *mw, const Server *s)
+{
+    sync_start(s, password_for(mw, s));
+}
+
+static void
+sync_subscribed(MainWin *mw, const Server *s)
+{
+    GPtrArray *subs = newsrc_subscribed(newsrc_get(s->id));
+    guint      i;
+    for (i = 0; i < subs->len; i++)
+        sync_group(s->id, subs->pdata[i], prefs.initial_articles);
+}
+
+static void
+sync_all(MainWin *mw)
+{
+    GPtrArray *a = servers_get();
+    guint      i;
+    for (i = 0; i < a->len; i++) {
+        if (!sync_running(((Server *) a->pdata[i])->id))
+            start_server(mw, a->pdata[i]);
+        sync_subscribed(mw, a->pdata[i]);
+    }
+}
+
+static Server *
+cur_server(MainWin *mw)
+{
+    return servers_find(mw->cur_server);
+}
+
+/* ====================================================================
+ * Panel izquierdo: servidores y grupos
+ * ==================================================================== */
+
+static gint64
+group_unread(const char *sid, const char *group, gboolean *known)
+{
+    gint64 lo, hi;
+    if (!store_get_range(sid, group, &lo, &hi)) {
+        if (known)
+            *known = FALSE;
+        return 0;
+    }
+    if (known)
+        *known = TRUE;
+    return newsrc_count_unread(newsrc_get(sid), group, MAX(lo, 1), hi);
+}
+
+static char *
+group_markup(const char *group, gint64 unread)
+{
+    char *esc = g_markup_escape_text(group, -1), *m;
+    if (unread > 0)
+        m = g_strdup_printf("<b>%s</b> <span foreground=\"" OTTER_RIVER "\">(%" G_GINT64_FORMAT
+                            ")</span>", esc, unread);
+    else
+        m = g_strdup(esc);
+    g_free(esc);
+    return m;
+}
+
+static gboolean
+find_row(MainWin *mw, const char *sid, const char *group, GtkTreeIter *out)
+{
+    GtkTreeModel *m = GTK_TREE_MODEL(mw->gstore);
+    GtkTreeIter   it, ch;
+    gboolean      ok = gtk_tree_model_get_iter_first(m, &it);
+
+    while (ok) {
+        char *s;
+        gtk_tree_model_get(m, &it, G_SERVER, &s, -1);
+        if (!g_strcmp0(s, sid)) {
+            g_free(s);
+            if (!group) {
+                *out = it;
+                return TRUE;
+            }
+            ok = gtk_tree_model_iter_children(m, &ch, &it);
+            while (ok) {
+                char *g;
+                gtk_tree_model_get(m, &ch, G_GROUP, &g, -1);
+                if (!g_strcmp0(g, group)) {
+                    g_free(g);
+                    *out = ch;
+                    return TRUE;
+                }
+                g_free(g);
+                ok = gtk_tree_model_iter_next(m, &ch);
+            }
+            return FALSE;
+        }
+        g_free(s);
+        ok = gtk_tree_model_iter_next(m, &it);
+    }
+    return FALSE;
+}
+
+static void
+refresh_group_counts(MainWin *mw, const char *sid, const char *group)
+{
+    GtkTreeIter it;
+    gint64      n;
+    char       *m;
+
+    if (!find_row(mw, sid, group, &it))
+        return;
+    n = group_unread(sid, group, NULL);
+    m = group_markup(group, n);
+    gtk_tree_store_set(mw->gstore, &it, G_MARKUP, m, G_UNREAD, (int) MIN(n, G_MAXINT), -1);
+    g_free(m);
+}
+
+static void
+fill_tree(MainWin *mw)
+{
+    GPtrArray        *a = servers_get();
+    GtkTreeSelection *sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(mw->gview));
+    guint             i, k;
+
+    mw->filling = TRUE;
+    gtk_tree_store_clear(mw->gstore);
+    for (i = 0; i < a->len; i++) {
+        Server      *s = a->pdata[i];
+        GtkTreeIter  srv, g;
+        GPtrArray   *subs = newsrc_subscribed(newsrc_get(s->id));
+        char        *esc = g_markup_escape_text(server_label(s), -1);
+        char        *m = g_strdup_printf("<b>%s</b>", esc);
+
+        gtk_tree_store_append(mw->gstore, &srv, NULL);
+        gtk_tree_store_set(mw->gstore, &srv, G_ICON, OTTER_STOCK_SERVER, G_MARKUP, m,
+                           G_SERVER, s->id, G_GROUP, NULL, G_UNREAD, 0, -1);
+        g_free(m);
+        g_free(esc);
+        for (k = 0; k < subs->len; k++) {
+            const char *grp = subs->pdata[k];
+            gint64      n = group_unread(s->id, grp, NULL);
+            m = group_markup(grp, n);
+            gtk_tree_store_append(mw->gstore, &g, &srv);
+            gtk_tree_store_set(mw->gstore, &g, G_ICON, OTTER_STOCK_GROUP, G_MARKUP, m,
+                               G_SERVER, s->id, G_GROUP, grp,
+                               G_UNREAD, (int) MIN(n, G_MAXINT), -1);
+            g_free(m);
+        }
+    }
+    gtk_tree_view_expand_all(GTK_TREE_VIEW(mw->gview));
+    mw->filling = FALSE;
+
+    /* volver a seleccionar lo que estaba */
+    if (mw->cur_server) {
+        GtkTreeIter it;
+        if (find_row(mw, mw->cur_server, mw->cur_group, &it))
+            gtk_tree_selection_select_iter(sel, &it);
+    }
+}
+
+/* ====================================================================
+ * Panel del medio: temas
+ * ==================================================================== */
+
+static Topic *
+topic_by_root(MainWin *mw, const char *root)
+{
+    guint i;
+    for (i = 0; mw->topics && root && i < mw->topics->len; i++)
+        if (!strcmp(((Topic *) mw->topics->pdata[i])->root_id, root))
+            return mw->topics->pdata[i];
+    return NULL;
+}
+
+static int
+topic_unread(MainWin *mw, const Topic *t)
+{
+    Newsrc *nr = newsrc_get(mw->cur_server);
+    guint   i;
+    int     n = 0;
+    for (i = 0; i < t->tree->len; i++)
+        if (!newsrc_is_read(nr, mw->cur_group, ((TPost *) t->tree->pdata[i])->ov->number))
+            n++;
+    return n;
+}
+
+static char *
+fold(const char *s)
+{
+    char *n = g_utf8_normalize(s ? s : "", -1, G_NORMALIZE_DEFAULT);
+    char *f = g_utf8_casefold(n ? n : "", -1);
+    GString *out = g_string_new(NULL);
+    const char *p;
+    /* sin tildes: "accion" encuentra "acción" */
+    for (p = f; *p; p = g_utf8_next_char(p)) {
+        gunichar c = g_utf8_get_char(p);
+        if (g_unichar_type(c) != G_UNICODE_NON_SPACING_MARK)
+            g_string_append_unichar(out, c);
+    }
+    g_free(n);
+    g_free(f);
+    return g_string_free(out, FALSE);
+}
+
+static const char *
+cached_text(MainWin *mw, const char *msgid)
+{
+    const char *t = g_hash_table_lookup(mw->text_cache, msgid);
+    if (!t) {
+        GBytes *b = store_load_article(mw->cur_server, msgid);
+        char   *f = g_strdup("");
+        if (b) {
+            gsize    len;
+            Article *a = article_parse(g_bytes_get_data(b, &len), g_bytes_get_size(b));
+            g_free(f);
+            f = fold(a->body);
+            article_free(a);
+            g_bytes_unref(b);
+        }
+        g_hash_table_insert(mw->text_cache, g_strdup(msgid), f);
+        t = f;
+    }
+    return t;
+}
+
+static gboolean
+topic_matches(MainWin *mw, const Topic *t, const char *q)
+{
+    guint i;
+    if (!q || !*q)
+        return TRUE;
+    for (i = 0; i < t->tree->len; i++) {
+        Overview *o = ((TPost *) t->tree->pdata[i])->ov;
+        char     *h = NULL;
+        gboolean  hit;
+        switch (prefs.search_field) {
+        case 0:  h = fold(o->subject); break;
+        case 1:  h = fold(o->from); break;
+        default: h = NULL; break;
+        }
+        hit = h ? strstr(h, q) != NULL : strstr(cached_text(mw, o->msgid), q) != NULL;
+        g_free(h);
+        if (hit)
+            return TRUE;
+    }
+    return FALSE;
+}
+
+static void
+set_topic_row(MainWin *mw, GtkTreeIter *it, const Topic *t)
+{
+    int   unread = topic_unread(mw, t), replies = (int) t->tree->len - 1;
+    char *last = otter_short_date(t->last);
+    char *news = unread ? g_strdup_printf("%d", unread) : g_strdup("");
+    char *tip = g_markup_printf_escaped("<b>%s</b>\nIniciado por %s · %u mensaje%s",
+                                        t->subject, t->starter->from, t->tree->len,
+                                        t->tree->len == 1 ? "" : "s");
+    char *resp = replies == 0 ? g_strdup("sin respuestas")
+               : g_strdup_printf("%d respuesta%s", replies, replies == 1 ? "" : "s");
+    /* dos líneas, como en un foro: el asunto y debajo autor, respuestas y fecha */
+    char *markup = g_markup_printf_escaped(
+        unread ? "<b>%s</b>\n<span size=\"small\" foreground=\"#6B7385\">%s · %s · %s</span>"
+               : "%s\n<span size=\"small\" foreground=\"#6B7385\">%s · %s · %s</span>",
+        t->subject, t->starter->author, resp, last);
+
+    gtk_list_store_set(mw->tstore, it,
+                       T_MARKUP, markup,
+                       T_SUBJECT, t->subject,
+                       T_NEW, news,
+                       T_LAST_SORT, t->last,
+                       T_UNREAD, unread,
+                       T_ROOT, t->root_id,
+                       T_TOOLTIP, tip, -1);
+    g_free(markup);
+    g_free(resp);
+    g_free(last);
+    g_free(news);
+    g_free(tip);
+}
+
+static char *
+selected_root(MainWin *mw)
+{
+    GtkTreeSelection *sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(mw->tview));
+    GtkTreeModel     *m;
+    GtkTreeIter       it;
+    char             *root = NULL;
+    if (gtk_tree_selection_get_selected(sel, &m, &it))
+        gtk_tree_model_get(m, &it, T_ROOT, &root, -1);
+    return root;
+}
+
+/* Rehace la lista con los temas que pasan el filtro */
+static void
+fill_topics(MainWin *mw, const char *keep_root)
+{
+    GtkTreeSelection *sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(mw->tview));
+    char             *q = fold(gtk_entry_get_text(GTK_ENTRY(mw->search)));
+    guint             i, shown = 0, unread_topics = 0;
+    GtkTreeIter       it, keep;
+    gboolean          have_keep = FALSE;
+
+    g_strstrip(q);
+    mw->filling = TRUE;
+    gtk_list_store_clear(mw->tstore);
+    for (i = 0; mw->topics && i < mw->topics->len; i++) {
+        Topic *t = mw->topics->pdata[i];
+        int    unread = topic_unread(mw, t);
+        gboolean is_keep = keep_root && !strcmp(keep_root, t->root_id);
+        if (unread)
+            unread_topics++;
+        if (prefs.unread_only && !unread && !is_keep)
+            continue;
+        if (!topic_matches(mw, t, q) && !is_keep)
+            continue;
+        gtk_list_store_append(mw->tstore, &it);
+        set_topic_row(mw, &it, t);
+        if (is_keep) {
+            keep = it;
+            have_keep = TRUE;
+        }
+        shown++;
+    }
+    if (have_keep)
+        gtk_tree_selection_select_iter(sel, &keep);
+    mw->filling = FALSE;
+
+    if (mw->cur_group) {
+        char *esc = g_markup_escape_text(mw->cur_group, -1);
+        char *t = g_strdup_printf("<b>%s</b>  <span size=\"small\" foreground=\"#6B7385\">"
+                                  "%u tema%s%s, %u con mensajes nuevos</span>", esc,
+                                  shown, shown == 1 ? "" : "s",
+                                  *q || prefs.unread_only ? " a la vista" : "", unread_topics);
+        gtk_label_set_markup(GTK_LABEL(mw->topics_title), t);
+        g_free(t);
+        g_free(esc);
+    } else {
+        gtk_label_set_markup(GTK_LABEL(mw->topics_title), "<b>Temas</b>");
+    }
+    g_free(q);
+}
+
+static void
+free_topics(MainWin *mw)
+{
+    if (mw->topics)
+        g_ptr_array_free(mw->topics, TRUE);
+    if (mw->overviews)
+        g_ptr_array_free(mw->overviews, TRUE);
+    mw->topics = mw->overviews = NULL;
+    g_hash_table_remove_all(mw->text_cache);
+}
+
+static void
+mark_topic(MainWin *mw, const Topic *t, gboolean read)
+{
+    Newsrc *nr = newsrc_get(mw->cur_server);
+    guint   i;
+    for (i = 0; i < t->tree->len; i++)
+        newsrc_mark(nr, mw->cur_group, ((TPost *) t->tree->pdata[i])->ov->number, read);
+}
+
+/* Message-IDs del tema que no están leídos (no copia las claves) */
+static GHashTable *
+unread_set(MainWin *mw, const Topic *t)
+{
+    Newsrc     *nr = newsrc_get(mw->cur_server);
+    GHashTable *h = g_hash_table_new(g_str_hash, g_str_equal);
+    guint       i;
+    for (i = 0; i < t->tree->len; i++) {
+        Overview *o = ((TPost *) t->tree->pdata[i])->ov;
+        if (!newsrc_is_read(nr, mw->cur_group, o->number))
+            g_hash_table_add(h, o->msgid);
+    }
+    return h;
+}
+
+/* Lee los encabezados en caché del grupo actual y arma los temas */
+static void
+load_topics(MainWin *mw, gboolean keep_selection)
+{
+    char *keep = keep_selection ? selected_root(mw) : NULL;
+
+    free_topics(mw);
+    if (mw->cur_server && mw->cur_group) {
+        mw->overviews = store_load_over(mw->cur_server, mw->cur_group);
+        mw->topics = threader_build(mw->overviews);
+    }
+    /* si el tema abierto recibió respuestas, se agregan a la vista */
+    if (keep_selection && threadview_root(mw->tv) &&
+        !g_strcmp0(threadview_server(mw->tv), mw->cur_server)) {
+        Topic *t = topic_by_root(mw, threadview_root(mw->tv));
+        if (t) {
+            GHashTable *is_new = unread_set(mw, t);
+            threadview_update(mw->tv, t, is_new);
+            g_hash_table_destroy(is_new);
+            mark_topic(mw, t, TRUE);
+        }
+    }
+    fill_topics(mw, keep);
+    g_free(keep);
+}
+
+static void
+update_selected_row(MainWin *mw)
+{
+    GtkTreeSelection *sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(mw->tview));
+    GtkTreeModel     *m;
+    GtkTreeIter       it;
+    char             *root;
+    Topic            *t;
+
+    if (!gtk_tree_selection_get_selected(sel, &m, &it))
+        return;
+    gtk_tree_model_get(m, &it, T_ROOT, &root, -1);
+    t = topic_by_root(mw, root);
+    if (t)
+        set_topic_row(mw, &it, t);
+    g_free(root);
+}
+
+static void
+on_topic_changed(GtkTreeSelection *sel, MainWin *mw)
+{
+    GtkTreeModel *m;
+    GtkTreeIter   it;
+    char         *root;
+    Topic        *t;
+    GHashTable   *is_new;
+
+    if (mw->filling)
+        return;
+    if (!gtk_tree_selection_get_selected(sel, &m, &it)) {
+        update_actions(mw);
+        return;
+    }
+    gtk_tree_model_get(m, &it, T_ROOT, &root, -1);
+    t = topic_by_root(mw, root);
+    g_free(root);
+    if (!t)
+        return;
+    if (!g_strcmp0(threadview_root(mw->tv), t->root_id) &&
+        !g_strcmp0(threadview_server(mw->tv), mw->cur_server))
+        return;     /* ya está abierto */
+
+    is_new = unread_set(mw, t);
+    threadview_show(mw->tv, mw->cur_server, mw->cur_group, t, is_new);
+    g_hash_table_destroy(is_new);
+
+    /* como en un foro: abrir el tema lo da por leído */
+    mark_topic(mw, t, TRUE);
+    update_selected_row(mw);
+    refresh_group_counts(mw, mw->cur_server, mw->cur_group);
+    update_actions(mw);
+}
+
+/* ====================================================================
+ * Selección de grupo
+ * ==================================================================== */
+
+static void
+open_group(MainWin *mw, const char *sid, const char *group)
+{
+    gboolean same = !g_strcmp0(sid, mw->cur_server) && !g_strcmp0(group, mw->cur_group);
+
+    g_free(mw->cur_server);
+    g_free(mw->cur_group);
+    mw->cur_server = g_strdup(sid);
+    mw->cur_group = g_strdup(group);
+    g_free(prefs.last_server);
+    g_free(prefs.last_group);
+    prefs.last_server = g_strdup(sid);
+    prefs.last_group = g_strdup(group);
+
+    if (!same) {
+        gtk_entry_set_text(GTK_ENTRY(mw->search), "");
+        load_topics(mw, FALSE);
+    }
+    if (group) {
+        Server *s = servers_find(sid);
+        if (!same)
+            threadview_clear(mw->tv, mw->topics && mw->topics->len
+                             ? "Elegí un tema de la lista."
+                             : "Bajando los encabezados del grupo…");
+        if (s) {
+            if (!sync_running(sid))
+                start_server(mw, s);
+            sync_group(sid, group, prefs.initial_articles);
+        }
+    } else {
+        Server *s = servers_find(sid);
+        char   *t = g_strdup_printf("%s\n\nElegí un grupo a la izquierda, o suscribite a "
+                                    "más con el botón «Grupos».", s ? server_label(s) : "");
+        threadview_clear(mw->tv, t);
+        g_free(t);
+    }
+    update_actions(mw);
+}
+
+static void
+on_group_changed(GtkTreeSelection *sel, MainWin *mw)
+{
+    GtkTreeModel *m;
+    GtkTreeIter   it;
+    char         *sid, *group;
+
+    if (mw->filling || !gtk_tree_selection_get_selected(sel, &m, &it))
+        return;
+    gtk_tree_model_get(m, &it, G_SERVER, &sid, G_GROUP, &group, -1);
+    open_group(mw, sid, group);
+    g_free(sid);
+    g_free(group);
+}
+
+/* ====================================================================
+ * Contraseñas y certificados
+ * ==================================================================== */
+
+static gboolean
+ask_password(MainWin *mw, Server *s, const char *why)
+{
+    GtkWidget *d, *box, *lbl, *entry, *remember;
+    char      *t;
+    gboolean   ok;
+
+    d = gtk_dialog_new_with_buttons("Contraseña", GTK_WINDOW(mw->window), GTK_DIALOG_MODAL,
+                                    GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                                    GTK_STOCK_OK, GTK_RESPONSE_OK, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_OK);
+    box = gtk_vbox_new(FALSE, 6);
+    gtk_container_set_border_width(GTK_CONTAINER(box), 10);
+    gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(d))), box, TRUE, TRUE, 0);
+    t = g_markup_printf_escaped("<b>Contraseña de %s en %s</b>\n%s", s->user, s->host,
+                                why ? why : "");
+    lbl = gtk_label_new(NULL);
+    gtk_label_set_markup(GTK_LABEL(lbl), t);
+    gtk_label_set_line_wrap(GTK_LABEL(lbl), TRUE);
+    gtk_misc_set_alignment(GTK_MISC(lbl), 0, 0.5);
+    g_free(t);
+    gtk_box_pack_start(GTK_BOX(box), lbl, FALSE, FALSE, 0);
+    entry = gtk_entry_new();
+    gtk_entry_set_visibility(GTK_ENTRY(entry), FALSE);
+    gtk_entry_set_activates_default(GTK_ENTRY(entry), TRUE);
+    gtk_box_pack_start(GTK_BOX(box), entry, FALSE, FALSE, 0);
+    remember = gtk_check_button_new_with_mnemonic("_Recordar la contraseña");
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(remember), s->remember_password);
+    gtk_box_pack_start(GTK_BOX(box), remember, FALSE, FALSE, 0);
+    gtk_widget_show_all(d);
+
+    ok = gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_OK;
+    if (ok) {
+        const char *pw = gtk_entry_get_text(GTK_ENTRY(entry));
+        g_hash_table_replace(mw->session_pw, g_strdup(s->id), g_strdup(pw));
+        s->remember_password = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(remember));
+        g_free(s->password);
+        s->password = s->remember_password ? g_strdup(pw) : NULL;
+        servers_save(NULL);
+    }
+    gtk_widget_destroy(d);
+    return ok;
+}
+
+static void
+on_auth_error(MainWin *mw, const SyncEvent *ev)
+{
+    Server *s = servers_find(ev->server);
+    if (!s || g_hash_table_contains(mw->asking, s->id))
+        return;
+    g_hash_table_add(mw->asking, g_strdup(s->id));
+    set_status(mw, "%s: %s", server_label(s), ev->text);
+    if (ask_password(mw, s, g_strcmp0(ev->text, "Falta la contraseña") ? ev->text : NULL)) {
+        start_server(mw, s);
+        sync_subscribed(mw, s);
+    }
+    g_hash_table_remove(mw->asking, s->id);
+}
+
+static void
+on_cert_error(MainWin *mw, const SyncEvent *ev)
+{
+    Server    *s = servers_find(ev->server);
+    GtkWidget *d;
+    char      *fpr;
+    int        r, i;
+    GString   *pretty;
+
+    if (!s || g_hash_table_contains(mw->asking, s->id))
+        return;
+    g_hash_table_add(mw->asking, g_strdup(s->id));
+    pretty = g_string_new(NULL);
+    for (i = 0; ev->cert_fpr && ev->cert_fpr[i]; i += 2) {
+        if (i)
+            g_string_append_c(pretty, i % 32 ? ':' : '\n');
+        g_string_append_len(pretty, ev->cert_fpr + i, 2);
+    }
+    fpr = g_ascii_strup(pretty->str, -1);
+    g_string_free(pretty, TRUE);
+    d = gtk_message_dialog_new(GTK_WINDOW(mw->window), GTK_DIALOG_MODAL,
+                               GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE,
+                               "El certificado de %s no es confiable", s->host);
+    gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
+        "%s\nHuella SHA-256:\n%s\n\nSi el servidor es de confianza (por ejemplo, un servidor "
+        "tilde con certificado autofirmado) podés aceptar este certificado puntual. Si "
+        "cambia, OtterNews va a volver a preguntar.",
+        ev->cert_info ? ev->cert_info : "", fpr);
+    gtk_dialog_add_buttons(GTK_DIALOG(d), GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                           "_Aceptar este certificado", GTK_RESPONSE_ACCEPT, NULL);
+    r = gtk_dialog_run(GTK_DIALOG(d));
+    gtk_widget_destroy(d);
+    g_free(fpr);
+    if (r == GTK_RESPONSE_ACCEPT) {
+        g_free(s->tls_fpr);
+        s->tls_fpr = g_strdup(ev->cert_fpr);
+        servers_save(NULL);
+        start_server(mw, s);
+        sync_subscribed(mw, s);
+    } else {
+        set_status(mw, "%s: conexión cancelada (certificado no confiable)", server_label(s));
+    }
+    g_hash_table_remove(mw->asking, s->id);
+}
+
+/* ====================================================================
+ * Eventos de la red
+ * ==================================================================== */
+
+/* Lo que publicamos no cuenta como nuevo */
+static void
+mark_own_posts(const char *sid, const char *group, gint64 from, const char *email)
+{
+    GPtrArray *ov = store_load_over(sid, group);
+    Newsrc    *nr = newsrc_get(sid);
+    guint      i;
+    for (i = 0; i < ov->len; i++) {
+        Overview *o = ov->pdata[i];
+        char     *addr;
+        if (o->number < from)
+            continue;
+        addr = mime_address(o->from);
+        if (!g_ascii_strcasecmp(addr, email))
+            newsrc_mark(nr, group, o->number, TRUE);
+        g_free(addr);
+    }
+    g_ptr_array_free(ov, TRUE);
+}
+
+static void
+on_sync_event(const SyncEvent *ev, gpointer data)
+{
+    MainWin *mw = data;
+    Server  *s = servers_find(ev->server);
+    const char *label = s ? server_label(s) : ev->server;
+
+    switch (ev->type) {
+    case SYNC_EV_STATUS:
+        set_status(mw, "%s: %s", label, ev->text);
+        break;
+    case SYNC_EV_CONNECTED:
+        set_status(mw, "%s: conectado", label);
+        break;
+    case SYNC_EV_ERROR:
+        if (ev->group)
+            set_status(mw, "%s, %s: %s", label, ev->group, ev->text);
+        else
+            set_status(mw, "%s: %s", label, ev->text);
+        if (ev->group && !g_strcmp0(ev->server, mw->cur_server) &&
+            !g_strcmp0(ev->group, mw->cur_group) && (!mw->topics || !mw->topics->len))
+            threadview_clear(mw->tv, ev->text);
+        break;
+    case SYNC_EV_AUTH_ERROR:
+        on_auth_error(mw, ev);
+        break;
+    case SYNC_EV_CERT_ERROR:
+        on_cert_error(mw, ev);
+        break;
+    case SYNC_EV_SECURITY:
+        if (s) {
+            s->security = ev->sec;
+            servers_save(NULL);
+            set_status(mw, "%s: el puerto %d usa STARTTLS; se corrigió la configuración",
+                       label, s->port);
+        }
+        break;
+    case SYNC_EV_GROUPLIST:
+        set_status(mw, "%s: lista de %" G_GINT64_FORMAT " grupos al día", label, ev->count);
+        break;
+    case SYNC_EV_GROUP: {
+        Newsrc *nr = newsrc_get(ev->server);
+        char   *key = g_strconcat(ev->server, "\n", ev->group, NULL);
+        /* la primera vez solo se bajan los últimos: lo anterior cuenta como leído */
+        if (ev->first_time && !newsrc_has_marks(nr, ev->group) && ev->start > 1)
+            newsrc_mark_range(nr, ev->group, 1, ev->start - 1, TRUE);
+        if (ev->low > 1)
+            newsrc_mark_range(nr, ev->group, 1, ev->low - 1, TRUE);  /* ya expiraron */
+        if (g_hash_table_remove(mw->own_posts, key) && s && s->email && ev->count > 0)
+            mark_own_posts(ev->server, ev->group, ev->start, s->email);
+        g_free(key);
+        if (!g_strcmp0(ev->server, mw->cur_server) && !g_strcmp0(ev->group, mw->cur_group)) {
+            gboolean had = mw->topics && mw->topics->len;
+            if (ev->count > 0 || !had)
+                load_topics(mw, TRUE);
+            if (!threadview_root(mw->tv))
+                threadview_clear(mw->tv, mw->topics && mw->topics->len
+                                 ? "Elegí un tema de la lista."
+                                 : "Este grupo todavía no tiene mensajes.");
+        }
+        refresh_group_counts(mw, ev->server, ev->group);
+        if (ev->count > 0)
+            set_status(mw, "%s: %" G_GINT64_FORMAT " mensaje%s nuevo%s en %s", label,
+                       ev->count, ev->count == 1 ? "" : "s", ev->count == 1 ? "" : "s",
+                       ev->group);
+        break;
+    }
+    case SYNC_EV_ARTICLE:
+        threadview_article_event(mw->tv, ev->server, ev->msgid, ev->ok, ev->text);
+        if (!ev->ok)
+            set_status(mw, "%s: %s", label, ev->text);
+        break;
+    case SYNC_EV_POSTED:
+        break;     /* lo atiende la ventana de redacción */
+    case SYNC_EV_IDLE:
+        if (ev->ok)      /* si hubo un error, que siga a la vista */
+            set_status(mw, "%s: al día", label);
+        break;
+    }
+}
+
+/* ====================================================================
+ * Acciones
+ * ==================================================================== */
+
+static void
+update_actions(MainWin *mw)
+{
+    gboolean has_group = mw->cur_group != NULL;
+    gboolean has_topic = threadview_current(mw->tv) != NULL;
+    gtk_widget_set_sensitive(mw->tb_new, has_group);
+    gtk_widget_set_sensitive(mw->mi_new, has_group);
+    gtk_widget_set_sensitive(mw->tb_reply, has_topic);
+    gtk_widget_set_sensitive(mw->mi_reply, has_topic);
+    gtk_widget_set_sensitive(mw->tb_read, has_group);
+}
+
+static void
+on_refresh(GtkWidget *w, MainWin *mw)
+{
+    if (!servers_get()->len) {
+        set_status(mw, "No hay servidores: agregá uno en Editar → Servidores.");
+        return;
+    }
+    sync_all(mw);
+    set_status(mw, "Buscando mensajes nuevos…");
+}
+
+static gboolean
+on_refresh_timer(gpointer data)
+{
+    sync_all(data);
+    return TRUE;
+}
+
+static void
+restart_refresh_timer(MainWin *mw)
+{
+    if (mw->refresh_timer)
+        g_source_remove(mw->refresh_timer);
+    mw->refresh_timer = prefs.refresh_minutes > 0
+        ? g_timeout_add_seconds(prefs.refresh_minutes * 60, on_refresh_timer, mw) : 0;
+}
+
+static void
+after_post(const char *sid, const char *newsgroups, gpointer data)
+{
+    MainWin *mw = data;
+    char   **v = g_strsplit(newsgroups, ",", -1);
+    int      i;
+    set_status(mw, "Mensaje publicado en %s", newsgroups);
+    for (i = 0; v[i]; i++)
+        if (*g_strstrip(v[i]) && newsrc_is_subscribed(newsrc_get(sid), v[i])) {
+            g_hash_table_add(mw->own_posts, g_strconcat(sid, "\n", v[i], NULL));
+            sync_group(sid, v[i], prefs.initial_articles);
+        }
+    g_strfreev(v);
+}
+
+static char
+group_status(const char *sid, const char *group)
+{
+    GPtrArray *l = store_load_grouplist(sid);
+    char       st = 'y';
+    guint      i;
+    for (i = 0; i < l->len; i++)
+        if (!strcmp(((GroupInfo *) l->pdata[i])->name, group)) {
+            st = ((GroupInfo *) l->pdata[i])->status;
+            break;
+        }
+    g_ptr_array_free(l, TRUE);
+    return st;
+}
+
+static const char *
+status_note(char st)
+{
+    if (st == 'm')
+        return "Este grupo es moderado: el mensaje va primero a quien lo modera y aparece "
+               "cuando lo aprueba.";
+    if (st == 'n')
+        return "El servidor marca este grupo como de solo lectura: lo más probable es que "
+               "rechace el mensaje.";
+    return NULL;
+}
+
+static void
+on_new_topic(GtkWidget *w, MainWin *mw)
+{
+    Server     *s = cur_server(mw);
+    ComposeInit ci = { 0 };
+    if (!s || !mw->cur_group)
+        return;
+    ci.newsgroups = mw->cur_group;
+    ci.note = status_note(group_status(s->id, mw->cur_group));
+    compose_open(GTK_WINDOW(mw->window), s, &ci, after_post, mw);
+}
+
+static void
+reply_to(MainWin *mw, const TvPost *p)
+{
+    Server      *s = servers_find(threadview_server(mw->tv));
+    ComposeInit  ci = { 0 };
+    const char  *ng = threadview_header(mw->tv, p->msgid, "Newsgroups");
+    const char  *fu = threadview_header(mw->tv, p->msgid, "Followup-To");
+    const char  *body = threadview_body(mw->tv, p->msgid);
+    GPtrArray   *refs = g_ptr_array_new();
+    char        *subject, *quote = NULL, *groups;
+    int          i;
+
+    if (!s)
+        return;
+    /* References: las del mensaje más el mensaje mismo (RFC 5537 §3.4.4) */
+    for (i = 0; p->refs && p->refs[i]; i++)
+        g_ptr_array_add(refs, p->refs[i]);
+    g_ptr_array_add(refs, p->msgid);
+    g_ptr_array_add(refs, NULL);
+
+    {
+        char    *fus = fu ? g_strstrip(g_strdup(fu)) : NULL;
+        gboolean poster = fus && !g_ascii_strcasecmp(fus, "poster");
+        if (fus && *fus && !poster) {
+            groups = g_strdup(fus);
+        } else {
+            groups = g_strdup(ng && *ng ? ng : mw->cur_group);
+            if (poster)
+                ci.note = "El autor pidió que le respondan por correo («Followup-To: poster»). "
+                          "OtterNews no manda correo: si publicás, la respuesta va al grupo.";
+        }
+        g_free(fus);
+    }
+    {
+        char *stripped = mime_strip_re(p->subject);
+        subject = g_strdup_printf("Re: %s", stripped);
+        g_free(stripped);
+    }
+    if (body)
+        quote = mime_quote_reply(p->author, body);
+    else
+        ci.note = "El mensaje todavía no se terminó de bajar: la respuesta empieza sin cita.";
+    if (!ci.note) {
+        char **v = g_strsplit(groups, ",", 2);
+        ci.note = status_note(group_status(s->id, g_strstrip(v[0])));
+        g_strfreev(v);
+    }
+    ci.newsgroups = groups;
+    ci.subject = subject;
+    ci.refs = (char **) refs->pdata;
+    ci.quote = quote;
+    compose_open(GTK_WINDOW(mw->window), s, &ci, after_post, mw);
+    g_ptr_array_free(refs, TRUE);
+    g_free(subject);
+    g_free(quote);
+    g_free(groups);
+}
+
+static void
+on_reply_link(ThreadView *tv, const TvPost *p, gpointer data)
+{
+    reply_to(data, p);
+}
+
+static void
+on_reply(GtkWidget *w, MainWin *mw)
+{
+    const TvPost *p = threadview_current(mw->tv);
+    if (p)
+        reply_to(mw, p);
+}
+
+static void
+on_mark_group_read(GtkWidget *w, MainWin *mw)
+{
+    gint64 lo, hi;
+    if (!mw->cur_group)
+        return;
+    if (store_get_range(mw->cur_server, mw->cur_group, &lo, &hi))
+        newsrc_mark_range(newsrc_get(mw->cur_server), mw->cur_group, 1, hi, TRUE);
+    else if (mw->topics) {
+        guint i;
+        for (i = 0; i < mw->topics->len; i++)
+            mark_topic(mw, mw->topics->pdata[i], TRUE);
+    }
+    fill_topics(mw, threadview_root(mw->tv));
+    refresh_group_counts(mw, mw->cur_server, mw->cur_group);
+}
+
+static void
+on_mark_topic(GtkWidget *w, MainWin *mw)
+{
+    char    *root = selected_root(mw);
+    Topic   *t = topic_by_root(mw, root);
+    gboolean read = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "leido"));
+    if (t) {
+        mark_topic(mw, t, read);
+        update_selected_row(mw);
+        refresh_group_counts(mw, mw->cur_server, mw->cur_group);
+    }
+    g_free(root);
+}
+
+static void
+on_next_unread(GtkWidget *w, MainWin *mw)
+{
+    GtkTreeModel     *m = GTK_TREE_MODEL(mw->tstore);
+    GtkTreeSelection *sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(mw->tview));
+    GtkTreeIter       it;
+    gboolean          ok = gtk_tree_model_get_iter_first(m, &it);
+    while (ok) {
+        int unread;
+        gtk_tree_model_get(m, &it, T_UNREAD, &unread, -1);
+        if (unread > 0) {
+            GtkTreePath *p = gtk_tree_model_get_path(m, &it);
+            gtk_tree_selection_select_iter(sel, &it);
+            gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(mw->tview), p, NULL, FALSE, 0, 0);
+            gtk_tree_path_free(p);
+            return;
+        }
+        ok = gtk_tree_model_iter_next(m, &it);
+    }
+    set_status(mw, "No quedan temas con mensajes nuevos en %s",
+               mw->cur_group ? mw->cur_group : "este grupo");
+}
+
+static void
+on_groups_changed(const char *sid, const char *group, gboolean subscribed, gpointer data)
+{
+    MainWin *mw = data;
+    Server  *s = servers_find(sid);
+    fill_tree(mw);
+    if (subscribed && s) {
+        if (!sync_running(sid))
+            start_server(mw, s);
+        sync_group(sid, group, prefs.initial_articles);
+    }
+}
+
+static void
+on_groups(GtkWidget *w, MainWin *mw)
+{
+    Server *s = cur_server(mw);
+    if (!s && servers_get()->len)
+        s = servers_get()->pdata[0];
+    if (!s) {
+        Server *n = serverdlg_add(GTK_WINDOW(mw->window));
+        if (!n)
+            return;
+        fill_tree(mw);
+        start_server(mw, n);
+        s = n;
+    }
+    groupsdlg_open(GTK_WINDOW(mw->window), s, on_groups_changed, mw);
+}
+
+static void
+on_servers_changed(const char *removed, gpointer data)
+{
+    MainWin   *mw = data;
+    GPtrArray *a = servers_get();
+    guint      i;
+
+    if (removed) {
+        sync_stop(removed);
+        newsrc_forget(removed);
+        store_forget_server(removed);
+        g_hash_table_remove(mw->session_pw, removed);
+        if (!g_strcmp0(removed, mw->cur_server)) {
+            g_free(mw->cur_server);
+            g_free(mw->cur_group);
+            mw->cur_server = mw->cur_group = NULL;
+            free_topics(mw);
+            fill_topics(mw, NULL);
+            threadview_clear(mw->tv, NULL);
+        }
+    }
+    for (i = 0; i < a->len; i++)
+        start_server(mw, a->pdata[i]);   /* datos nuevos al hilo */
+    fill_tree(mw);
+    update_actions(mw);
+}
+
+static void
+on_servers(GtkWidget *w, MainWin *mw)
+{
+    serverdlg_list(GTK_WINDOW(mw->window), on_servers_changed, mw);
+}
+
+static void
+on_add_server(GtkWidget *w, MainWin *mw)
+{
+    Server *s = serverdlg_add(GTK_WINDOW(mw->window));
+    if (s) {
+        start_server(mw, s);
+        fill_tree(mw);
+        groupsdlg_open(GTK_WINDOW(mw->window), s, on_groups_changed, mw);
+    }
+}
+
+static void
+on_prefs(GtkWidget *w, MainWin *mw)
+{
+    GtkWidget *d, *t, *initial, *refresh, *days, *wrap, *l;
+    d = gtk_dialog_new_with_buttons("Preferencias", GTK_WINDOW(mw->window), GTK_DIALOG_MODAL,
+                                    GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                                    GTK_STOCK_OK, GTK_RESPONSE_OK, NULL);
+    t = gtk_table_new(4, 2, FALSE);
+    gtk_table_set_row_spacings(GTK_TABLE(t), 6);
+    gtk_table_set_col_spacings(GTK_TABLE(t), 10);
+    gtk_container_set_border_width(GTK_CONTAINER(t), 10);
+    gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(d))), t, TRUE, TRUE, 0);
+
+    l = gtk_label_new("Artículos a bajar la primera vez\nque se abre un grupo:");
+    gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
+    gtk_table_attach(GTK_TABLE(t), l, 0, 1, 0, 1, GTK_FILL, 0, 0, 0);
+    initial = gtk_spin_button_new_with_range(10, 100000, 50);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(initial), prefs.initial_articles);
+    gtk_table_attach(GTK_TABLE(t), initial, 1, 2, 0, 1, GTK_FILL, 0, 0, 0);
+
+    l = gtk_label_new("Buscar mensajes nuevos cada\n(minutos, 0 = solo a mano):");
+    gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
+    gtk_table_attach(GTK_TABLE(t), l, 0, 1, 1, 2, GTK_FILL, 0, 0, 0);
+    refresh = gtk_spin_button_new_with_range(0, 1440, 5);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(refresh), prefs.refresh_minutes);
+    gtk_table_attach(GTK_TABLE(t), refresh, 1, 2, 1, 2, GTK_FILL, 0, 0, 0);
+
+    l = gtk_label_new("Borrar de la caché los mensajes que no\nse abren hace (días, 0 = nunca):");
+    gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
+    gtk_table_attach(GTK_TABLE(t), l, 0, 1, 2, 3, GTK_FILL, 0, 0, 0);
+    days = gtk_spin_button_new_with_range(0, 3650, 10);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(days), prefs.cache_days);
+    gtk_table_attach(GTK_TABLE(t), days, 1, 2, 2, 3, GTK_FILL, 0, 0, 0);
+
+    wrap = gtk_check_button_new_with_mnemonic("_Ajustar los mensajes a 72 columnas al publicar");
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(wrap), prefs.wrap_compose);
+    gtk_table_attach(GTK_TABLE(t), wrap, 0, 2, 3, 4, GTK_FILL, 0, 0, 0);
+
+    gtk_widget_show_all(d);
+    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_OK) {
+        prefs.initial_articles = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(initial));
+        prefs.refresh_minutes = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(refresh));
+        prefs.cache_days = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(days));
+        prefs.wrap_compose = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(wrap));
+        prefs_save();
+        restart_refresh_timer(mw);
+    }
+    gtk_widget_destroy(d);
+}
+
+static void
+on_view_mode(GtkCheckMenuItem *item, MainWin *mw)
+{
+    if (mw->syncing_menu || !gtk_check_menu_item_get_active(item))
+        return;
+    prefs.view = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(item), "modo"));
+    threadview_set_mode(mw->tv, prefs.view);
+    prefs_save();
+}
+
+static void
+on_toggle_view(GtkWidget *w, MainWin *mw)
+{
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mw->mi_view[!prefs.view]), TRUE);
+}
+
+static void
+on_unread_only(GtkCheckMenuItem *item, MainWin *mw)
+{
+    if (mw->syncing_menu)
+        return;
+    prefs.unread_only = gtk_check_menu_item_get_active(item);
+    fill_topics(mw, threadview_root(mw->tv));
+    prefs_save();
+}
+
+static void
+on_expand_quotes(GtkCheckMenuItem *item, MainWin *mw)
+{
+    if (mw->syncing_menu)
+        return;
+    prefs.expand_quotes = gtk_check_menu_item_get_active(item);
+    threadview_set_expand_quotes(mw->tv, prefs.expand_quotes);
+    prefs_save();
+}
+
+static void
+on_monospace(GtkCheckMenuItem *item, MainWin *mw)
+{
+    if (mw->syncing_menu)
+        return;
+    prefs.monospace = gtk_check_menu_item_get_active(item);
+    threadview_set_monospace(mw->tv, prefs.monospace);
+    prefs_save();
+}
+
+static gboolean
+search_now(gpointer data)
+{
+    MainWin *mw = data;
+    mw->search_timer = 0;
+    fill_topics(mw, threadview_root(mw->tv));
+    return FALSE;
+}
+
+static void
+on_search_changed(GtkWidget *w, MainWin *mw)
+{
+    if (mw->search_timer)
+        g_source_remove(mw->search_timer);
+    mw->search_timer = g_timeout_add(250, search_now, mw);
+}
+
+static void
+on_search_in(GtkComboBox *c, MainWin *mw)
+{
+    prefs.search_field = gtk_combo_box_get_active(c);
+    if (*gtk_entry_get_text(GTK_ENTRY(mw->search)))
+        fill_topics(mw, threadview_root(mw->tv));
+}
+
+static void
+on_find(GtkWidget *w, MainWin *mw)
+{
+    gtk_widget_grab_focus(mw->search);
+}
+
+static void
+on_search_icon(GtkEntry *e, GtkEntryIconPosition pos, GdkEvent *ev, MainWin *mw)
+{
+    if (pos == GTK_ENTRY_ICON_SECONDARY)
+        gtk_entry_set_text(e, "");
+}
+
+static void
+on_about(GtkWidget *w, MainWin *mw)
+{
+    const char *authors[] = { "Sculptor Astro Soft", NULL };
+    gtk_show_about_dialog(GTK_WINDOW(mw->window),
+        "program-name", "OtterNews",
+        "version", OTTER_VERSION,
+        "logo-icon-name", "otternews",
+        "comments", "Lector de grupos de noticias (Usenet/NNTP), solo texto,\n"
+                    "con los temas como en un foro.\n\n"
+                    "De la familia de PelicanMail, RhinoChat y LynxView.",
+        "copyright", "© 2026 Sculptor Astro Soft",
+        "license", "OtterNews es software libre: podés redistribuirlo y/o modificarlo bajo "
+                   "los términos de la Licencia Pública General GNU publicada por la Free "
+                   "Software Foundation, versión 3 o (a tu elección) cualquier versión "
+                   "posterior.\n\nSe distribuye con la esperanza de que sea útil, pero SIN "
+                   "NINGUNA GARANTÍA. Ver la GPL para más detalles.",
+        "wrap-license", TRUE,
+        "website", "https://github.com/asterismo/otternews",
+        "authors", authors,
+        NULL);
+}
+
+static void
+save_geometry(MainWin *mw)
+{
+    GdkWindow *gw = gtk_widget_get_window(mw->window);
+    prefs.maximized = gw && (gdk_window_get_state(gw) & GDK_WINDOW_STATE_MAXIMIZED);
+    if (!prefs.maximized)
+        gtk_window_get_size(GTK_WINDOW(mw->window), &prefs.win_w, &prefs.win_h);
+    prefs.pane_groups = gtk_paned_get_position(GTK_PANED(mw->hpaned));
+    prefs.pane_topics = gtk_paned_get_position(GTK_PANED(mw->inner));
+}
+
+static void
+on_quit(GtkWidget *w, MainWin *mw)
+{
+    save_geometry(mw);
+    prefs_save();
+    newsrc_save_all();
+    gtk_widget_hide(mw->window);
+    sync_remove_listener(on_sync_event, mw);
+    sync_shutdown();
+    gtk_main_quit();
+}
+
+static gboolean
+on_delete(GtkWidget *w, GdkEvent *ev, MainWin *mw)
+{
+    on_quit(w, mw);
+    return TRUE;
+}
+
+/* ---------- menús contextuales ---------- */
+
+static GtkWidget *
+popup_item(GtkWidget *menu, const char *stock, const char *label, GCallback cb, MainWin *mw)
+{
+    GtkWidget *it = gtk_image_menu_item_new_with_mnemonic(label);
+    if (stock)
+        gtk_image_menu_item_set_image(GTK_IMAGE_MENU_ITEM(it),
+                                      gtk_image_new_from_stock(stock, GTK_ICON_SIZE_MENU));
+    g_signal_connect(it, "activate", cb, mw);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), it);
+    return it;
+}
+
+static void
+on_unsubscribe(GtkWidget *w, MainWin *mw)
+{
+    if (!mw->cur_group)
+        return;
+    newsrc_set_subscribed(newsrc_get(mw->cur_server), mw->cur_group, FALSE);
+    g_free(mw->cur_group);
+    mw->cur_group = NULL;
+    free_topics(mw);
+    fill_topics(mw, NULL);
+    threadview_clear(mw->tv, NULL);
+    fill_tree(mw);
+    update_actions(mw);
+}
+
+static void
+on_edit_server(GtkWidget *w, MainWin *mw)
+{
+    Server *s = cur_server(mw);
+    if (s && serverdlg_edit(GTK_WINDOW(mw->window), s))
+        on_servers_changed(NULL, mw);
+}
+
+static gboolean
+on_gview_button(GtkWidget *w, GdkEventButton *ev, MainWin *mw)
+{
+    GtkTreePath *path;
+    GtkWidget   *menu;
+
+    if (ev->type != GDK_BUTTON_PRESS || ev->button != 3)
+        return FALSE;
+    if (!gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(w), (int) ev->x, (int) ev->y, &path,
+                                       NULL, NULL, NULL))
+        return FALSE;
+    gtk_tree_selection_select_path(gtk_tree_view_get_selection(GTK_TREE_VIEW(w)), path);
+    gtk_tree_path_free(path);
+    menu = gtk_menu_new();
+    popup_item(menu, GTK_STOCK_REFRESH, "_Actualizar", G_CALLBACK(on_refresh), mw);
+    if (mw->cur_group) {
+        popup_item(menu, OTTER_STOCK_NEW_TOPIC, "_Nuevo tema…", G_CALLBACK(on_new_topic), mw);
+        popup_item(menu, OTTER_STOCK_MARK_READ, "_Marcar todo como leído",
+                   G_CALLBACK(on_mark_group_read), mw);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
+        popup_item(menu, GTK_STOCK_REMOVE, "_Desuscribirse", G_CALLBACK(on_unsubscribe), mw);
+    } else {
+        popup_item(menu, OTTER_STOCK_GROUPS, "_Grupos…", G_CALLBACK(on_groups), mw);
+        popup_item(menu, GTK_STOCK_PROPERTIES, "_Editar servidor…",
+                   G_CALLBACK(on_edit_server), mw);
+    }
+    gtk_widget_show_all(menu);
+    gtk_menu_popup(GTK_MENU(menu), NULL, NULL, NULL, NULL, ev->button, ev->time);
+    return TRUE;
+}
+
+static gboolean
+on_tview_button(GtkWidget *w, GdkEventButton *ev, MainWin *mw)
+{
+    GtkTreePath *path;
+    GtkWidget   *menu, *it;
+
+    if (ev->type != GDK_BUTTON_PRESS || ev->button != 3)
+        return FALSE;
+    if (!gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(w), (int) ev->x, (int) ev->y, &path,
+                                       NULL, NULL, NULL))
+        return FALSE;
+    gtk_tree_selection_select_path(gtk_tree_view_get_selection(GTK_TREE_VIEW(w)), path);
+    gtk_tree_path_free(path);
+    menu = gtk_menu_new();
+    popup_item(menu, OTTER_STOCK_REPLY, "_Responder…", G_CALLBACK(on_reply), mw);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
+    it = popup_item(menu, OTTER_STOCK_MARK_READ, "Marcar como _leído", G_CALLBACK(on_mark_topic), mw);
+    g_object_set_data(G_OBJECT(it), "leido", GINT_TO_POINTER(1));
+    it = popup_item(menu, NULL, "Marcar como _no leído", G_CALLBACK(on_mark_topic), mw);
+    g_object_set_data(G_OBJECT(it), "leido", GINT_TO_POINTER(0));
+    gtk_widget_show_all(menu);
+    gtk_menu_popup(GTK_MENU(menu), NULL, NULL, NULL, NULL, ev->button, ev->time);
+    return TRUE;
+}
+
+/* ====================================================================
+ * Construcción
+ * ==================================================================== */
+
+static GtkWidget *
+add_item(GtkWidget *menu, const char *stock, const char *label, GtkAccelGroup *accel,
+         guint key, GdkModifierType mods, GCallback cb, MainWin *mw)
+{
+    GtkWidget *item = gtk_image_menu_item_new_with_mnemonic(label);
+    if (stock)
+        gtk_image_menu_item_set_image(GTK_IMAGE_MENU_ITEM(item),
+                                      gtk_image_new_from_stock(stock, GTK_ICON_SIZE_MENU));
+    if (key)
+        gtk_widget_add_accelerator(item, "activate", accel, key, mods, GTK_ACCEL_VISIBLE);
+    if (cb)
+        g_signal_connect(item, "activate", cb, mw);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+    return item;
+}
+
+static void
+add_top(GtkWidget *bar, const char *label, GtkWidget *menu)
+{
+    GtkWidget *top = gtk_menu_item_new_with_mnemonic(label);
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(top), menu);
+    gtk_menu_shell_append(GTK_MENU_SHELL(bar), top);
+}
+
+static GtkWidget *
+check_item(GtkWidget *menu, const char *label, GtkAccelGroup *accel, guint key,
+           GdkModifierType mods)
+{
+    GtkWidget *it = gtk_check_menu_item_new_with_mnemonic(label);
+    if (key)
+        gtk_widget_add_accelerator(it, "activate", accel, key, mods, GTK_ACCEL_VISIBLE);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), it);
+    return it;
+}
+
+static GtkWidget *
+build_menubar(MainWin *mw, GtkAccelGroup *accel)
+{
+    GtkWidget *bar = gtk_menu_bar_new(), *m, *it;
+    GSList    *grp = NULL;
+    int        i;
+
+    m = gtk_menu_new();
+    add_item(m, GTK_STOCK_REFRESH, "_Buscar mensajes nuevos", accel, GDK_KEY_F5, 0,
+             G_CALLBACK(on_refresh), mw);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+    mw->mi_new = add_item(m, OTTER_STOCK_NEW_TOPIC, "_Nuevo tema…", accel, GDK_KEY_n,
+                          GDK_CONTROL_MASK, G_CALLBACK(on_new_topic), mw);
+    mw->mi_reply = add_item(m, OTTER_STOCK_REPLY, "_Responder…", accel, GDK_KEY_r,
+                            GDK_CONTROL_MASK, G_CALLBACK(on_reply), mw);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+    add_item(m, GTK_STOCK_QUIT, "_Salir", accel, GDK_KEY_q, GDK_CONTROL_MASK,
+             G_CALLBACK(on_quit), mw);
+    add_top(bar, "_Archivo", m);
+
+    m = gtk_menu_new();
+    add_item(m, GTK_STOCK_FIND, "_Buscar temas", accel, GDK_KEY_f, GDK_CONTROL_MASK,
+             G_CALLBACK(on_find), mw);
+    add_item(m, GTK_STOCK_MEDIA_NEXT, "_Siguiente tema con nuevos", accel, GDK_KEY_space,
+             GDK_CONTROL_MASK, G_CALLBACK(on_next_unread), mw);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+    it = add_item(m, OTTER_STOCK_MARK_READ, "Marcar el tema como _leído", accel, 0, 0,
+                  G_CALLBACK(on_mark_topic), mw);
+    g_object_set_data(G_OBJECT(it), "leido", GINT_TO_POINTER(1));
+    it = add_item(m, NULL, "Marcar el tema como _no leído", accel, GDK_KEY_u,
+                  GDK_CONTROL_MASK, G_CALLBACK(on_mark_topic), mw);
+    g_object_set_data(G_OBJECT(it), "leido", GINT_TO_POINTER(0));
+    add_item(m, NULL, "Marcar _todo el grupo como leído", accel, GDK_KEY_m,
+             GDK_CONTROL_MASK | GDK_SHIFT_MASK, G_CALLBACK(on_mark_group_read), mw);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+    add_item(m, OTTER_STOCK_GROUPS, "_Grupos…", accel, GDK_KEY_g, GDK_CONTROL_MASK,
+             G_CALLBACK(on_groups), mw);
+    add_item(m, OTTER_STOCK_SERVER, "S_ervidores…", accel, 0, 0, G_CALLBACK(on_servers), mw);
+    add_item(m, GTK_STOCK_ADD, "_Agregar servidor…", accel, 0, 0, G_CALLBACK(on_add_server), mw);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+    add_item(m, GTK_STOCK_PREFERENCES, "_Preferencias…", accel, GDK_KEY_p, GDK_CONTROL_MASK,
+             G_CALLBACK(on_prefs), mw);
+    add_top(bar, "_Editar", m);
+
+    m = gtk_menu_new();
+    {
+        const char *names[2] = { "Tema como _conversación (por fecha)",
+                                 "Tema como á_rbol de respuestas" };
+        for (i = 0; i < 2; i++) {
+            mw->mi_view[i] = gtk_radio_menu_item_new_with_mnemonic(grp, names[i]);
+            grp = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(mw->mi_view[i]));
+            g_object_set_data(G_OBJECT(mw->mi_view[i]), "modo", GINT_TO_POINTER(i));
+            gtk_menu_shell_append(GTK_MENU_SHELL(m), mw->mi_view[i]);
+        }
+    }
+    add_item(m, NULL, "Cambiar _vista del tema", accel, GDK_KEY_t, GDK_CONTROL_MASK,
+             G_CALLBACK(on_toggle_view), mw);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+    mw->mi_unread_only = check_item(m, "Solo temas con mensajes _nuevos", accel, GDK_KEY_h,
+                                    GDK_CONTROL_MASK);
+    mw->mi_expand = check_item(m, "Desplegar todas las _citas", accel, 0, 0);
+    mw->mi_mono = check_item(m, "Texto de _ancho fijo", accel, 0, 0);
+    add_top(bar, "_Ver", m);
+
+    m = gtk_menu_new();
+    add_item(m, GTK_STOCK_ABOUT, "_Acerca de OtterNews", accel, 0, 0, G_CALLBACK(on_about), mw);
+    add_top(bar, "Ay_uda", m);
+    return bar;
+}
+
+static GtkWidget *
+tool_button(GtkWidget *tb, const char *stock, const char *label, const char *tip,
+            GCallback cb, MainWin *mw)
+{
+    GtkToolItem *it = gtk_tool_button_new_from_stock(stock);
+    gtk_tool_button_set_label(GTK_TOOL_BUTTON(it), label);
+    gtk_widget_set_tooltip_text(GTK_WIDGET(it), tip);
+    g_signal_connect(it, "clicked", cb, mw);
+    gtk_toolbar_insert(GTK_TOOLBAR(tb), it, -1);
+    return GTK_WIDGET(it);
+}
+
+static GtkWidget *
+build_toolbar(MainWin *mw)
+{
+    GtkWidget *tb = gtk_toolbar_new();
+
+    gtk_toolbar_set_style(GTK_TOOLBAR(tb), GTK_TOOLBAR_BOTH);
+    tool_button(tb, GTK_STOCK_REFRESH, "Actualizar",
+                "Buscar mensajes nuevos en los grupos suscriptos (F5)",
+                G_CALLBACK(on_refresh), mw);
+    gtk_toolbar_insert(GTK_TOOLBAR(tb), gtk_separator_tool_item_new(), -1);
+    mw->tb_new = tool_button(tb, OTTER_STOCK_NEW_TOPIC, "Nuevo tema",
+                             "Empezar un tema nuevo en el grupo (Ctrl+N)",
+                             G_CALLBACK(on_new_topic), mw);
+    mw->tb_reply = tool_button(tb, OTTER_STOCK_REPLY, "Responder",
+                               "Responder al mensaje marcado, o al último del tema (Ctrl+R)",
+                               G_CALLBACK(on_reply), mw);
+    mw->tb_read = tool_button(tb, OTTER_STOCK_MARK_READ, "Todo leído",
+                              "Marcar todo el grupo como leído (Ctrl+Mayús+M)",
+                              G_CALLBACK(on_mark_group_read), mw);
+    gtk_toolbar_insert(GTK_TOOLBAR(tb), gtk_separator_tool_item_new(), -1);
+    tool_button(tb, OTTER_STOCK_GROUPS, "Grupos",
+                "Ver la lista de grupos del servidor y suscribirse (Ctrl+G)",
+                G_CALLBACK(on_groups), mw);
+    tool_button(tb, OTTER_STOCK_SERVER, "Servidores",
+                "Agregar, editar o quitar servidores de noticias", G_CALLBACK(on_servers), mw);
+    return tb;
+}
+
+static GtkWidget *
+scrolled(GtkWidget *child)
+{
+    GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL);
+    /* sin barra horizontal: las columnas largas se cortan con «…» */
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(sw), GTK_SHADOW_IN);
+    gtk_container_add(GTK_CONTAINER(sw), child);
+    return sw;
+}
+
+static GtkWidget *
+build_group_view(MainWin *mw)
+{
+    GtkTreeViewColumn *col;
+    GtkCellRenderer   *r;
+
+    mw->gstore = gtk_tree_store_new(G_N, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING,
+                                    G_TYPE_STRING, G_TYPE_INT);
+    mw->gview = gtk_tree_view_new_with_model(GTK_TREE_MODEL(mw->gstore));
+    col = gtk_tree_view_column_new();
+    gtk_tree_view_column_set_title(col, "Servidores y grupos");
+    r = gtk_cell_renderer_pixbuf_new();
+    gtk_tree_view_column_pack_start(col, r, FALSE);
+    gtk_tree_view_column_add_attribute(col, r, "stock-id", G_ICON);
+    r = gtk_cell_renderer_text_new();
+    g_object_set(r, "ellipsize", PANGO_ELLIPSIZE_END, NULL);
+    gtk_tree_view_column_pack_start(col, r, TRUE);
+    gtk_tree_view_column_add_attribute(col, r, "markup", G_MARKUP);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(mw->gview), col);
+    gtk_tree_view_set_tooltip_column(GTK_TREE_VIEW(mw->gview), G_MARKUP);
+    g_signal_connect(gtk_tree_view_get_selection(GTK_TREE_VIEW(mw->gview)), "changed",
+                     G_CALLBACK(on_group_changed), mw);
+    g_signal_connect(mw->gview, "button-press-event", G_CALLBACK(on_gview_button), mw);
+    return scrolled(mw->gview);
+}
+
+static GtkWidget *
+build_topic_view(MainWin *mw)
+{
+    GtkWidget         *box, *bar, *ico;
+    GtkTreeViewColumn *c;
+    GtkCellRenderer   *r;
+
+    mw->tstore = gtk_list_store_new(T_N, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING,
+                                    G_TYPE_INT64, G_TYPE_INT, G_TYPE_STRING, G_TYPE_STRING);
+    gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE(mw->tstore), T_LAST_SORT,
+                                         GTK_SORT_DESCENDING);
+    mw->tview = gtk_tree_view_new_with_model(GTK_TREE_MODEL(mw->tstore));
+    gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(mw->tview), TRUE);
+    gtk_tree_view_set_tooltip_column(GTK_TREE_VIEW(mw->tview), T_TOOLTIP);
+
+    r = gtk_cell_renderer_text_new();
+    g_object_set(r, "ellipsize", PANGO_ELLIPSIZE_END, "ypad", 3, NULL);
+    c = gtk_tree_view_column_new_with_attributes("Tema (por última actividad)", r,
+                                                 "markup", T_MARKUP, NULL);
+    gtk_tree_view_column_set_expand(c, TRUE);
+    gtk_tree_view_column_set_sort_column_id(c, T_LAST_SORT);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(mw->tview), c);
+    r = gtk_cell_renderer_text_new();
+    g_object_set(r, "foreground", "#D9480F", "weight", PANGO_WEIGHT_BOLD, "xalign", 0.5, NULL);
+    c = gtk_tree_view_column_new_with_attributes("Nuevos", r, "text", T_NEW, NULL);
+    gtk_tree_view_column_set_sort_column_id(c, T_UNREAD);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(mw->tview), c);
+
+    g_signal_connect(gtk_tree_view_get_selection(GTK_TREE_VIEW(mw->tview)), "changed",
+                     G_CALLBACK(on_topic_changed), mw);
+    g_signal_connect(mw->tview, "button-press-event", G_CALLBACK(on_tview_button), mw);
+
+    box = gtk_vbox_new(FALSE, 4);
+    mw->topics_title = gtk_label_new(NULL);
+    gtk_label_set_markup(GTK_LABEL(mw->topics_title), "<b>Temas</b>");
+    gtk_misc_set_alignment(GTK_MISC(mw->topics_title), 0, 0.5);
+    gtk_label_set_ellipsize(GTK_LABEL(mw->topics_title), PANGO_ELLIPSIZE_END);
+    gtk_misc_set_padding(GTK_MISC(mw->topics_title), 4, 2);
+    gtk_box_pack_start(GTK_BOX(box), mw->topics_title, FALSE, FALSE, 0);
+
+    bar = gtk_hbox_new(FALSE, 4);
+    ico = gtk_image_new_from_stock(GTK_STOCK_FIND, GTK_ICON_SIZE_MENU);
+    gtk_box_pack_start(GTK_BOX(bar), ico, FALSE, FALSE, 2);
+    mw->search = gtk_entry_new();
+    gtk_entry_set_icon_from_stock(GTK_ENTRY(mw->search), GTK_ENTRY_ICON_SECONDARY,
+                                  GTK_STOCK_CLEAR);
+    gtk_entry_set_icon_tooltip_text(GTK_ENTRY(mw->search), GTK_ENTRY_ICON_SECONDARY,
+                                    "Borrar la búsqueda");
+    gtk_widget_set_tooltip_text(mw->search, "Buscar temas (Ctrl+F). No distingue mayúsculas "
+                                "ni tildes. «Texto» busca en los mensajes ya bajados.");
+    g_signal_connect(mw->search, "changed", G_CALLBACK(on_search_changed), mw);
+    g_signal_connect(mw->search, "icon-press", G_CALLBACK(on_search_icon), mw);
+    gtk_box_pack_start(GTK_BOX(bar), mw->search, TRUE, TRUE, 0);
+    mw->search_in = gtk_combo_box_new_text();
+    gtk_combo_box_append_text(GTK_COMBO_BOX(mw->search_in), "en el asunto");
+    gtk_combo_box_append_text(GTK_COMBO_BOX(mw->search_in), "por autor");
+    gtk_combo_box_append_text(GTK_COMBO_BOX(mw->search_in), "en el texto");
+    gtk_combo_box_set_active(GTK_COMBO_BOX(mw->search_in), prefs.search_field);
+    g_signal_connect(mw->search_in, "changed", G_CALLBACK(on_search_in), mw);
+    gtk_box_pack_start(GTK_BOX(bar), mw->search_in, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), bar, FALSE, FALSE, 0);
+
+    gtk_box_pack_start(GTK_BOX(box), scrolled(mw->tview), TRUE, TRUE, 0);
+    return box;
+}
+
+MainWin *
+mainwin_new(void)
+{
+    MainWin       *mw = g_new0(MainWin, 1);
+    GtkAccelGroup *accel = gtk_accel_group_new();
+    GtkWidget     *vbox;
+
+    mw->session_pw = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    mw->asking = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    mw->text_cache = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    mw->own_posts = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    sync_add_listener(on_sync_event, mw);
+
+    mw->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    gtk_window_set_title(GTK_WINDOW(mw->window), "OtterNews");
+    gtk_window_set_default_size(GTK_WINDOW(mw->window), prefs.win_w, prefs.win_h);
+    if (prefs.maximized)
+        gtk_window_maximize(GTK_WINDOW(mw->window));
+    gtk_window_add_accel_group(GTK_WINDOW(mw->window), accel);
+    g_signal_connect(mw->window, "delete-event", G_CALLBACK(on_delete), mw);
+
+    vbox = gtk_vbox_new(FALSE, 0);
+    gtk_container_add(GTK_CONTAINER(mw->window), vbox);
+    gtk_box_pack_start(GTK_BOX(vbox), build_menubar(mw, accel), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(vbox), build_toolbar(mw), FALSE, FALSE, 0);
+
+    mw->hpaned = gtk_hpaned_new();
+    gtk_container_set_border_width(GTK_CONTAINER(mw->hpaned), 3);
+    gtk_box_pack_start(GTK_BOX(vbox), mw->hpaned, TRUE, TRUE, 0);
+    gtk_paned_pack1(GTK_PANED(mw->hpaned), build_group_view(mw), FALSE, FALSE);
+    mw->inner = gtk_hpaned_new();
+    gtk_paned_pack2(GTK_PANED(mw->hpaned), mw->inner, TRUE, FALSE);
+    gtk_paned_pack1(GTK_PANED(mw->inner), build_topic_view(mw), FALSE, FALSE);
+    mw->tv = threadview_new();
+    threadview_set_reply_func(mw->tv, on_reply_link, mw);
+    gtk_paned_pack2(GTK_PANED(mw->inner), threadview_widget(mw->tv), TRUE, FALSE);
+    gtk_paned_set_position(GTK_PANED(mw->hpaned), prefs.pane_groups);
+    gtk_paned_set_position(GTK_PANED(mw->inner), prefs.pane_topics);
+
+    mw->status = gtk_statusbar_new();
+    gtk_box_pack_start(GTK_BOX(vbox), mw->status, FALSE, FALSE, 0);
+
+    mw->syncing_menu = TRUE;
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mw->mi_view[prefs.view]), TRUE);
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mw->mi_unread_only), prefs.unread_only);
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mw->mi_expand), prefs.expand_quotes);
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mw->mi_mono), prefs.monospace);
+    mw->syncing_menu = FALSE;
+    g_signal_connect(mw->mi_view[0], "toggled", G_CALLBACK(on_view_mode), mw);
+    g_signal_connect(mw->mi_view[1], "toggled", G_CALLBACK(on_view_mode), mw);
+    g_signal_connect(mw->mi_unread_only, "toggled", G_CALLBACK(on_unread_only), mw);
+    g_signal_connect(mw->mi_expand, "toggled", G_CALLBACK(on_expand_quotes), mw);
+    g_signal_connect(mw->mi_mono, "toggled", G_CALLBACK(on_monospace), mw);
+
+    gtk_widget_show_all(mw->window);
+    fill_tree(mw);
+    update_actions(mw);
+    threadview_clear(mw->tv, "Bienvenido a OtterNews.\n\nElegí un grupo a la izquierda.");
+    set_status(mw, "Listo.");
+    return mw;
+}
+
+static gboolean
+first_run(gpointer data)
+{
+    MainWin   *mw = data;
+    GtkWidget *d;
+    int        r;
+
+    d = gtk_message_dialog_new(GTK_WINDOW(mw->window), GTK_DIALOG_MODAL,
+                               GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
+                               "Todavía no hay ningún servidor de noticias");
+    gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
+        "Para leer grupos hace falta un servidor NNTP: el de tu tilde (por ejemplo, "
+        "news.tilde.club) o cualquier otro. ¿Lo agregamos ahora?");
+    gtk_dialog_add_buttons(GTK_DIALOG(d), "_Más tarde", GTK_RESPONSE_CANCEL,
+                           "_Agregar servidor…", GTK_RESPONSE_ACCEPT, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_ACCEPT);
+    r = gtk_dialog_run(GTK_DIALOG(d));
+    gtk_widget_destroy(d);
+    if (r == GTK_RESPONSE_ACCEPT)
+        on_add_server(NULL, mw);
+    return FALSE;
+}
+
+void
+mainwin_start(MainWin *mw)
+{
+    GPtrArray *a = servers_get();
+    guint      i;
+
+    restart_refresh_timer(mw);
+    store_cleanup_async(prefs.cache_days);
+    if (!a->len) {
+        g_idle_add(first_run, mw);
+        return;
+    }
+    for (i = 0; i < a->len; i++) {
+        start_server(mw, a->pdata[i]);
+        sync_subscribed(mw, a->pdata[i]);
+    }
+    /* volver al último grupo abierto */
+    if (prefs.last_server && servers_find(prefs.last_server)) {
+        GtkTreeIter it;
+        if (find_row(mw, prefs.last_server, prefs.last_group, &it) ||
+            find_row(mw, prefs.last_server, NULL, &it))
+            gtk_tree_selection_select_iter(
+                gtk_tree_view_get_selection(GTK_TREE_VIEW(mw->gview)), &it);
+    }
+}

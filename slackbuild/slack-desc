@@ -1,0 +1,19 @@
+# HOW TO EDIT THIS FILE:
+# The "handy ruler" below makes it easier to edit a package description.
+# Line up the first '|' above the ':' following the base package name, and
+# the '|' on the right side marks the last column you can put a character in.
+# You must make exactly 11 lines for the formatting to be correct.  It's also
+# customary to leave one space after the ':' except on otherwise blank lines.
+
+         |-----handy-ruler------------------------------------------------------|
+otternews: otternews (lector de grupos de noticias Usenet/NNTP)
+otternews:
+otternews: OtterNews es un lector de noticias en C y GTK2, solo texto, pensado
+otternews: para los servidores chicos del tildeverso. Muestra los temas como en
+otternews: un foro: como conversacion o como arbol de respuestas. Varios
+otternews: servidores con TLS, STARTTLS y AUTHINFO; responder y crear temas en
+otternews: UTF-8; cache local y marcas de leido en formato .newsrc.
+otternews: Funciona en 32 y 64 bits.
+otternews:
+otternews: Homepage: https://github.com/asterismo/otternews
+otternews:
