@@ -11,6 +11,7 @@
 #include <gtk/gtk.h>
 #include <gdk/gdkkeysyms.h>
 #include "mainwin.h"
+#include "family.h"
 #include "server.h"
 #include "newsrc.h"
 #include "store.h"
@@ -1390,6 +1391,12 @@ on_search_icon(GtkEntry *e, GtkEntryIconPosition pos, GdkEvent *ev, MainWin *mw)
 }
 
 static void
+on_family(GtkWidget *w, MainWin *mw)
+{
+    family_show(GTK_WINDOW(mw->window), "otternews");
+}
+
+static void
 on_about(GtkWidget *w, MainWin *mw)
 {
     const char *authors[] = { "Sculptor Astro Soft", NULL };
@@ -1399,7 +1406,8 @@ on_about(GtkWidget *w, MainWin *mw)
         "logo-icon-name", "otternews",
         "comments", "Lector de grupos de noticias (Usenet/NNTP), solo texto,\n"
                     "con los temas como en un foro.\n\n"
-                    "De la familia de PelicanMail, RhinoChat y LynxView.",
+                    "De la familia de LynxView, RhinoChat, PelicanMail y CrowFiler\n"
+                    "(Ayuda → La familia Sculptor Astro Soft).",
         "copyright", "© 2026 Sculptor Astro Soft",
         "license", "OtterNews es software libre: podés redistribuirlo y/o modificarlo bajo "
                    "los términos de la Licencia Pública General GNU publicada por la Free "
@@ -1644,6 +1652,8 @@ build_menubar(MainWin *mw, GtkAccelGroup *accel)
     add_top(bar, "_Ver", m);
 
     m = gtk_menu_new();
+    add_item(m, GTK_STOCK_HOME, family_menu_label(), accel, FAMILY_ACCEL_KEY, FAMILY_ACCEL_MODS,
+             G_CALLBACK(on_family), mw);
     add_item(m, GTK_STOCK_ABOUT, "_Acerca de OtterNews", accel, 0, 0, G_CALLBACK(on_about), mw);
     add_top(bar, "Ay_uda", m);
     return bar;
