@@ -106,6 +106,9 @@ art(Grp *g, const char *id, const char *refs, const char *from, const char *subj
     g_free(d);
 }
 
+static int      article_delay;    /* -d: milisegundos por ARTICLE */
+static gboolean some_gone;        /* -g: algunos encabezados sin artículo (430) */
+
 static Grp *
 new_group(const char *name, const char *desc, char status)
 {
@@ -490,6 +493,8 @@ on_incoming(GThreadedSocketService *svc, GSocketConnection *conn, GObject *src, 
         } else if (!strcmp(cmd, "ARTICLE")) {
             Art  *a = NULL;
             guint i;
+            if (article_delay)
+                g_usleep(article_delay * 1000);
             g_mutex_lock(&lock);
             if (w[1] && w[1][0] == '<') {
                 for (i = 0; i < groups->len && !a; i++)
@@ -497,6 +502,9 @@ on_incoming(GThreadedSocketService *svc, GSocketConnection *conn, GObject *src, 
             } else if (w[1] && s.cur) {
                 a = find_art(s.cur, NULL, g_ascii_strtoll(w[1], NULL, 10));
             }
+            /* -g: los temas de prueba 1x expiraron, pero su encabezado sigue */
+            if (a && some_gone && g_str_has_prefix(a->msgid, "<t1"))
+                a = NULL;
             if (!a) {
                 say(&s, w[1] && w[1][0] == '<' ? "430 No such article" : "423 No such article number");
             } else {
@@ -567,9 +575,15 @@ main(int argc, char **argv)
             cert = argv[++i];
         } else if (!strcmp(argv[i], "-s") && i + 1 < argc) {
             tls_port = atoi(argv[++i]);
+        } else if (!strcmp(argv[i], "-d") && i + 1 < argc) {
+            article_delay = atoi(argv[++i]);
+        } else if (!strcmp(argv[i], "-g")) {
+            some_gone = TRUE;
         } else {
             fprintf(stderr, "Uso: %s [-p PUERTO] [-a usuario:contraseña] "
-                            "[-t cert.pem [-s PUERTO_TLS]]\n", argv[0]);
+                            "[-t cert.pem [-s PUERTO_TLS]] [-d MS] [-g]\n"
+                            "  -d MS  demora cada ARTICLE (para ver el progreso)\n"
+                            "  -g     algunos artículos «expiraron» (430)\n", argv[0]);
             return 1;
         }
     }

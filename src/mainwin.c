@@ -27,6 +27,7 @@
 #include "feeds.h"
 #include "feeddlg.h"
 #include "searchdlg.h"
+#include "offline.h"
 #include "otternews.h"
 #include "i18n.h"
 
@@ -55,6 +56,7 @@ struct _MainWin {
     GtkWidget     *findbar, *find_entry, *find_count, *find_prev, *find_next;
     guint          find_timer;
     char          *find_synced;    /* lo que vino del buscador de temas */
+    gint64         bodies_shown;   /* cuándo se avisó que un grupo quedó bajado */
 };
 
 static void refresh_group_counts(MainWin *mw, const char *sid, const char *group);
@@ -890,11 +892,40 @@ on_sync_event(const SyncEvent *ev, gpointer data)
                                                          : _("This group has no messages yet.")));
         }
         refresh_group_counts(mw, ev->server, ev->group);
-        if (ev->count > 0)
-            set_status(mw, "%s: %" G_GINT64_FORMAT " %s%s %s%s en %s", label,
-                       ev->count, is_feeds(ev->server) ? "entrada" : "mensaje",
-                       ev->count == 1 ? "" : "s", is_feeds(ev->server) ? "nueva" : "nuevo",
-                       ev->count == 1 ? "" : "s", group_label(ev->server, ev->group));
+        if (ev->count > 0) {
+            char *n = is_feeds(ev->server)
+                ? g_strdup_printf(ngettext("%lld new entry in %s", "%lld new entries in %s",
+                                           ev->count), (long long) ev->count,
+                                  group_label(ev->server, ev->group))
+                : g_strdup_printf(ngettext("%lld new message in %s", "%lld new messages in %s",
+                                           ev->count), (long long) ev->count,
+                                  group_label(ev->server, ev->group));
+            set_status(mw, "%s: %s", label, n);
+            g_free(n);
+        }
+        /* un grupo que se baja entero: ahora los mensajes de los encabezados nuevos */
+        if (!is_feeds(ev->server) && offline_get(ev->server, ev->group))
+            sync_bodies(ev->server, ev->group);
+        break;
+    }
+    case SYNC_EV_BODIES: {
+        char *t = g_strdup_printf(ngettext("%s: %lld message downloaded, the whole group can "
+                                           "be read offline",
+                                           "%s: %lld messages downloaded, the whole group can "
+                                           "be read offline", ev->count),
+                                  ev->group, (long long) ev->count);
+        if (ev->high > 0) {
+            char *t2 = g_strdup_printf(ngettext("%s (%lld is no longer on the server)",
+                                                "%s (%lld are no longer on the server)",
+                                                ev->high), t, (long long) ev->high);
+            g_free(t);
+            t = t2;
+        }
+        if (ev->count > 0) {      /* sin nada nuevo no hace falta avisar */
+            set_status(mw, "%s: %s", label, t);
+            mw->bodies_shown = g_get_monotonic_time();
+        }
+        g_free(t);
         break;
     }
     case SYNC_EV_ARTICLE:
@@ -905,7 +936,9 @@ on_sync_event(const SyncEvent *ev, gpointer data)
     case SYNC_EV_POSTED:
         break;     /* lo atiende la ventana de redacción */
     case SYNC_EV_IDLE:
-        if (ev->ok)      /* si hubo un error, que siga a la vista */
+        /* si hubo un error, que siga a la vista; lo mismo el aviso de un
+         * grupo que se terminó de bajar */
+        if (ev->ok && g_get_monotonic_time() - mw->bodies_shown > 8 * G_USEC_PER_SEC)
             set_status(mw, _("%s: up to date"), label);
         break;
     }
@@ -1205,6 +1238,8 @@ on_servers_changed(const char *removed, gpointer data)
         sync_stop(removed);
         newsrc_forget(removed);
         store_forget_server(removed);
+        offline_forget_server(removed);
+        offline_save(NULL);
         g_hash_table_remove(mw->session_pw, removed);
         if (!g_strcmp0(removed, mw->cur_server)) {
             g_free(mw->cur_server);
@@ -1980,10 +2015,41 @@ on_open_entry(GtkWidget *w, MainWin *mw)
 }
 
 static void
+on_keep_downloaded(GtkCheckMenuItem *it, MainWin *mw)
+{
+    gboolean on = gtk_check_menu_item_get_active(it);
+    if (!mw->cur_group || is_feeds(mw->cur_server))
+        return;
+    offline_set(mw->cur_server, mw->cur_group, on);
+    offline_save(NULL);
+    if (on) {
+        set_status(mw, _("%s: downloading all the messages, in the background…"), mw->cur_group);
+        sync_bodies(mw->cur_server, mw->cur_group);
+    } else {
+        sync_cancel_bodies(mw->cur_server, mw->cur_group);
+        set_status(mw, _("%s: only the messages you open will be downloaded"), mw->cur_group);
+    }
+}
+
+static void
+on_download_all(GtkWidget *w, MainWin *mw)
+{
+    if (!mw->cur_group || is_feeds(mw->cur_server))
+        return;
+    set_status(mw, _("%s: downloading all the messages, in the background…"), mw->cur_group);
+    sync_bodies(mw->cur_server, mw->cur_group);
+}
+
+static void
 on_unsubscribe(GtkWidget *w, MainWin *mw)
 {
     if (!mw->cur_group)
         return;
+    if (offline_get(mw->cur_server, mw->cur_group)) {
+        sync_cancel_bodies(mw->cur_server, mw->cur_group);
+        offline_set(mw->cur_server, mw->cur_group, FALSE);
+        offline_save(NULL);
+    }
     newsrc_set_subscribed(newsrc_get(mw->cur_server), mw->cur_group, FALSE);
     g_free(mw->cur_group);
     mw->cur_group = NULL;
@@ -2044,6 +2110,22 @@ on_gview_button(GtkWidget *w, GdkEventButton *ev, MainWin *mw)
         popup_item(menu, OTTER_STOCK_NEW_TOPIC, _("_New Topic…"), G_CALLBACK(on_new_topic), mw);
         popup_item(menu, OTTER_STOCK_MARK_READ, _("_Mark All as Read"),
                    G_CALLBACK(on_mark_group_read), mw);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
+        {
+            /* para leer sin conexión y para que la búsqueda en el texto lo cubra todo */
+            GtkWidget *ck = gtk_check_menu_item_new_with_mnemonic(
+                _("_Keep the Whole Group Downloaded"));
+            gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(ck),
+                                           offline_get(mw->cur_server, mw->cur_group));
+            gtk_widget_set_tooltip_text(ck, _("Download every message, not only the ones you "
+                                              "open, and keep doing it with the new ones: to "
+                                              "read offline and to search the whole text."));
+            g_signal_connect(ck, "toggled", G_CALLBACK(on_keep_downloaded), mw);
+            gtk_menu_shell_append(GTK_MENU_SHELL(menu), ck);
+            if (!offline_get(mw->cur_server, mw->cur_group))
+                popup_item(menu, GTK_STOCK_SAVE, _("_Download All Messages Now"),
+                           G_CALLBACK(on_download_all), mw);
+        }
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
         popup_item(menu, GTK_STOCK_REMOVE, _("_Unsubscribe"), G_CALLBACK(on_unsubscribe), mw);
     } else {

@@ -40,7 +40,7 @@ endif
 SRC = src/main.c src/tbstyle.c src/mainwin.c src/threadview.c src/compose.c src/serverdlg.c \
       src/groupsdlg.c src/icons.c src/prefs.c src/server.c src/newsrc.c src/backup.c \
       src/store.c src/sync.c src/nntp.c src/mime.c src/threader.c \
-      src/http.c src/feed.c src/feeds.c src/feeddlg.c src/searchdlg.c
+      src/http.c src/feed.c src/feeds.c src/feeddlg.c src/searchdlg.c src/offline.c
 OBJ = $(SRC:.c=.o)
 HDR = $(wildcard src/*.h)
 BIN = otternews
@@ -85,7 +85,7 @@ pot:
 # ---- pruebas ----
 
 CORE = src/mime.c src/threader.c src/newsrc.c src/server.c src/prefs.c src/backup.c \
-       src/feed.c src/feeds.c src/http.c src/store.c
+       src/feed.c src/feeds.c src/http.c src/store.c src/offline.c
 
 tests/test-core: tests/test-core.c $(CORE) $(HDR)
 	$(CC) $(ALL_CFLAGS) -o $@ tests/test-core.c $(CORE) $(ALL_LIBS)

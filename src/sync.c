@@ -7,12 +7,14 @@
 #include "sync.h"
 #include "nntp.h"
 #include "store.h"
+#include "mime.h"
 #include "feeds.h"
 #include "otternews.h"
 #include "i18n.h"
 
 #define IDLE_LOGOUT  240     /* segundos sin trabajo antes de desconectar */
 #define OVER_CHUNK   500     /* artículos por pedido OVER */
+#define BODY_CHUNK   20      /* mensajes por tanda al bajar un grupo entero */
 
 /* ====================================================================
  * Eventos hacia el hilo principal
@@ -107,7 +109,8 @@ emit_status(const char *sid, const char *fmt, ...)
  * Trabajos
  * ==================================================================== */
 
-typedef enum { JOB_POST, JOB_ARTICLE, JOB_LIST, JOB_GROUP, JOB_FEED, JOB_QUIT } JobType;
+typedef enum { JOB_POST, JOB_ARTICLE, JOB_LIST, JOB_GROUP, JOB_BODIES, JOB_FEED,
+               JOB_QUIT } JobType;
 
 typedef struct {
     JobType  type;        /* también es la prioridad: menor = antes */
@@ -116,6 +119,11 @@ typedef struct {
     gint64   number;
     int      initial;
     guint    tag;
+    /* JOB_BODIES: se vuelve a poner en la cola después de cada tanda, para
+     * que lo que se abre pase adelante */
+    GHashTable *skip;     /* los que el servidor ya no tiene */
+    gint64   done, total;
+    gboolean requeue;
 } Job;
 
 typedef struct {
@@ -127,6 +135,8 @@ typedef struct {
     int             port;
     ServerSecurity  sec;
     GHashTable     *pending;       /* claves de trabajos en la cola */
+    GHashTable     *cancel_bodies; /* grupos que ya no hay que bajar enteros */
+    gint            urgent;        /* artículos o publicaciones esperando (atómico) */
     guint64         seq;
     gboolean        busy;
     gboolean        had_error;     /* algún trabajo falló desde el último IDLE */
@@ -151,6 +161,8 @@ job_free(Job *j)
     g_free(j->key);
     g_free(j->url);
     g_free(j->label);
+    if (j->skip)
+        g_hash_table_destroy(j->skip);
     g_free(j);
 }
 
@@ -178,6 +190,21 @@ push(const char *sid, Job *j)
         job_free(j);     /* ya está en la cola */
         return;
     }
+    if (j->key)
+        g_hash_table_add(w->pending, g_strdup(j->key));
+    j->seq = w->seq++;
+    g_mutex_unlock(&w->lock);
+    if (j->type == JOB_ARTICLE || j->type == JOB_POST)
+        g_atomic_int_inc(&w->urgent);
+    g_async_queue_push_sorted(w->queue, j, cmp_jobs, NULL);
+}
+
+/* Desde el hilo: vuelve a poner un trabajo en la cola, detrás de los
+ * que tengan su misma prioridad */
+static void
+requeue(Worker *w, Job *j)
+{
+    g_mutex_lock(&w->lock);
     if (j->key)
         g_hash_table_add(w->pending, g_strdup(j->key));
     j->seq = w->seq++;
@@ -393,6 +420,78 @@ do_article(Worker *w, const Job *j, GError **err)
     return TRUE;
 }
 
+/* Baja los mensajes del grupo que todavía no están en la caché, de a
+ * BODY_CHUNK por vez */
+static gboolean
+do_bodies(Worker *w, Job *j, GError **err)
+{
+    GPtrArray *ovs;
+    GPtrArray *missing;
+    gboolean   cancel;
+    guint      i, n = 0;
+    SyncEvent *ev;
+
+    g_mutex_lock(&w->lock);
+    cancel = g_hash_table_remove(w->cancel_bodies, j->group);
+    g_mutex_unlock(&w->lock);
+    if (cancel)
+        return TRUE;
+    if (!j->skip)
+        j->skip = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+
+    ovs = store_load_over(w->id, j->group);
+    missing = g_ptr_array_new();
+    for (i = 0; ovs && i < ovs->len; i++) {
+        Overview *o = ovs->pdata[i];
+        if (!g_hash_table_contains(j->skip, o->msgid) && !store_has_article(w->id, o->msgid))
+            g_ptr_array_add(missing, o);
+    }
+    if (j->total == 0)
+        j->total = missing->len;
+    /* los más nuevos primero: son los que más probablemente se lean */
+    for (i = missing->len; i > 0 && n < BODY_CHUNK; i--) {
+        /* alguien abrió un tema: que pase primero */
+        if (n > 0 && g_atomic_int_get(&w->urgent) > 0)
+            break;
+        Overview *o = missing->pdata[i - 1];
+        GBytes   *b = nntp_article(w->conn, o->msgid, err);
+        if (!b && *err && (*err)->domain == NNTP_ERROR && (*err)->code == 430) {
+            /* el servidor ya no lo tiene: seguir con los demás */
+            g_clear_error(err);
+            g_hash_table_add(j->skip, g_strdup(o->msgid));
+            n++;
+            continue;
+        }
+        if (!b) {
+            g_ptr_array_free(missing, TRUE);
+            if (ovs)
+                g_ptr_array_free(ovs, TRUE);
+            return FALSE;
+        }
+        store_save_article(w->id, o->msgid, b);
+        g_bytes_unref(b);
+        j->done++;
+        n++;
+    }
+    j->requeue = n < missing->len;
+    if (j->requeue)
+        emit_status(w->id, _("%s: downloading messages, %lld of %lld…"), j->group,
+                    (long long) MIN(j->done + g_hash_table_size(j->skip), j->total),
+                    (long long) j->total);
+    else {
+        ev = ev_new(SYNC_EV_BODIES, w->id);
+        ev->group = g_strdup(j->group);
+        ev->count = j->done;
+        ev->high = g_hash_table_size(j->skip);   /* los que no estaban */
+        ev->ok = TRUE;
+        emit(ev);
+    }
+    g_ptr_array_free(missing, TRUE);
+    if (ovs)
+        g_ptr_array_free(ovs, TRUE);
+    return TRUE;
+}
+
 static gboolean
 do_post(Worker *w, const Job *j, GError **err)
 {
@@ -486,6 +585,8 @@ worker_main(gpointer data)
             job_free(j);
             break;
         }
+        if (j->type == JOB_ARTICLE || j->type == JOB_POST)
+            g_atomic_int_add(&w->urgent, -1);
         g_mutex_lock(&w->lock);
         if (j->key)
             g_hash_table_remove(w->pending, j->key);
@@ -508,6 +609,7 @@ worker_main(gpointer data)
             case JOB_GROUP:   ok = do_group(w, j, &err); break;
             case JOB_ARTICLE: ok = do_article(w, j, &err); break;
             case JOB_POST:    ok = do_post(w, j, &err); break;
+            case JOB_BODIES:  ok = do_bodies(w, j, &err); break;
             default: break;
             }
             /* éxito, o el servidor dijo que no (código NNTP): no reintentar.
@@ -526,7 +628,12 @@ worker_main(gpointer data)
                                      : (w->failed ? _("Could not connect to the server")
                                                   : _("Connection error")));
         g_clear_error(&err);
-        job_free(j);
+        if (ok && j->requeue) {
+            j->requeue = FALSE;
+            requeue(w, j);       /* la próxima tanda, después de lo urgente */
+        } else {
+            job_free(j);
+        }
 
         g_mutex_lock(&w->lock);
         empty = g_async_queue_length(w->queue) <= 0;
@@ -562,6 +669,7 @@ worker_free(Worker *w)
         g_free(w->pass);
     }
     g_hash_table_destroy(w->pending);
+    g_hash_table_destroy(w->cancel_bodies);
     g_free(w->id); g_free(w->host); g_free(w->user); g_free(w->tls_fpr);
     g_free(w);
 }
@@ -582,6 +690,7 @@ worker_new(const char *id)
     w->id = g_strdup(id);
     w->queue = g_async_queue_new_full((GDestroyNotify) job_free);
     w->pending = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    w->cancel_bodies = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     g_mutex_init(&w->lock);
     g_hash_table_insert(workers, w->id, w);
     return w;
@@ -699,6 +808,35 @@ sync_article(const char *sid, const char *group, const char *msgid, gint64 numbe
     j->number = number;
     j->key = g_strconcat("a:", msgid, NULL);
     push(sid, j);
+}
+
+void
+sync_bodies(const char *sid, const char *group)
+{
+    Worker *w = workers ? g_hash_table_lookup(workers, sid) : NULL;
+    Job    *j;
+    if (!w)
+        return;
+    g_mutex_lock(&w->lock);
+    g_hash_table_remove(w->cancel_bodies, group);
+    g_mutex_unlock(&w->lock);
+    j = g_new0(Job, 1);
+    j->type = JOB_BODIES;
+    j->group = g_strdup(group);
+    j->key = g_strconcat("b:", group, NULL);
+    push(sid, j);
+}
+
+void
+sync_cancel_bodies(const char *sid, const char *group)
+{
+    Worker *w = workers ? g_hash_table_lookup(workers, sid) : NULL;
+    if (!w)
+        return;
+    /* el que esté en la cola o bajando lo ve y para; sync_bodies lo borra */
+    g_mutex_lock(&w->lock);
+    g_hash_table_add(w->cancel_bodies, g_strdup(group));
+    g_mutex_unlock(&w->lock);
 }
 
 guint

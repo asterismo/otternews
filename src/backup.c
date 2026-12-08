@@ -9,6 +9,7 @@
 #include "newsrc.h"
 #include "prefs.h"
 #include "feeds.h"
+#include "offline.h"
 #include "otternews.h"
 #include "i18n.h"
 
@@ -46,6 +47,13 @@ backup_export(const char *path, gboolean with_passwords, GError **err)
         if (with_passwords && s->password && *s->password)
             g_key_file_set_string(kf, s->id, "contrasena", s->password);
         g_key_file_set_string(kf, nrg, "contenido", text);
+        {
+            char **full = offline_list(s->id);
+            if (full)
+                g_key_file_set_string_list(kf, nrg, "completos", (const char *const *) full,
+                                           g_strv_length(full));
+            g_strfreev(full);
+        }
         g_free(text);
         g_free(nrg);
     }
@@ -189,6 +197,13 @@ backup_import(const char *path, gboolean with_prefs, guint *added, guint *update
         text = g_key_file_get_string(kf, nrg, "contenido", NULL);
         if (text)
             newsrc_merge_text(newsrc_get(s->id), text);
+        {
+            char **full = g_key_file_get_string_list(kf, nrg, "completos", NULL, NULL);
+            int    k;
+            for (k = 0; full && full[k]; k++)
+                offline_set(s->id, full[k], TRUE);
+            g_strfreev(full);
+        }
         g_free(text);
         g_free(nrg);
     }
@@ -207,5 +222,6 @@ backup_import(const char *path, gboolean with_prefs, guint *added, guint *update
     }
     g_key_file_free(kf);
     newsrc_save_all();
+    offline_save(NULL);
     return servers_save(err);
 }

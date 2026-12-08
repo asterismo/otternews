@@ -14,6 +14,7 @@
 #include "tbstyle.h"
 #include "server.h"
 #include "feeds.h"
+#include "offline.h"
 #include "prefs.h"
 #include "icons.h"
 #include "otternews.h"
@@ -67,6 +68,7 @@ main(int argc, char **argv)
     prefs_load();
     servers_load();
     feeds_load();
+    offline_load();
     mw = mainwin_new();
     mainwin_start(mw);
     gtk_main();

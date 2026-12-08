@@ -25,6 +25,7 @@ typedef enum {
     SYNC_EV_GROUP,        /* encabezados al día: group, low, high, count, start */
     SYNC_EV_ARTICLE,      /* artículo en caché (ok) o error: msgid, text */
     SYNC_EV_POSTED,       /* publicación 'tag': ok o error en 'text' */
+    SYNC_EV_BODIES,       /* grupo bajado entero: count bajados, high que no estaban */
     SYNC_EV_IDLE          /* no quedan trabajos pendientes (ok: sin errores) */
 } SyncEventType;
 
@@ -61,6 +62,12 @@ void      sync_group(const char *server_id, const char *group, int initial);
 void      sync_article(const char *server_id, const char *group, const char *msgid,
                        gint64 number);
 guint     sync_post(const char *server_id, const char *raw);
+/* Baja todos los mensajes del grupo que tienen encabezado en la caché y
+ * todavía no están bajados (para leer sin conexión y buscar en el texto).
+ * Va por tandas detrás de todo lo demás; avisa con SYNC_EV_STATUS y, al
+ * terminar, SYNC_EV_BODIES. */
+void      sync_bodies(const char *server_id, const char *group);
+void      sync_cancel_bodies(const char *server_id, const char *group);
 
 /* Canales RSS: un hilo aparte (id OTTER_FEEDS_ID) que baja por HTTP.
  * Al terminar manda SYNC_EV_GROUP con group = id del canal, text = su

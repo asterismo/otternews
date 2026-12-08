@@ -119,6 +119,18 @@ abierto. Los divisores, el tamaño de la ventana, la vista elegida y el
 - Nunca importan las mayúsculas ni las tildes: «camara» encuentra
   «Cámara».
 
+**Grupos enteros, para leer sin conexión**
+- Clic derecho en un grupo → **Mantener todo el grupo bajado**: se bajan
+  todos los mensajes, no solo los que se abren, y después también los
+  nuevos de cada actualización. Así se lee sin conexión y la búsqueda en
+  el texto cubre todo el grupo. **Bajar todos los mensajes ahora** lo hace
+  una sola vez.
+- Va en segundo plano, por tandas y de los más nuevos a los más viejos,
+  con el avance en la barra de estado. Si abrís un tema mientras tanto,
+  pasa adelante. Los que el servidor ya no tiene se saltean.
+- La lista de grupos enteros está en `~/.config/otternews/completos.conf`
+  y va en el respaldo.
+
 **El tema abierto**
 - Como **conversación** (por fecha, aclarando a quién responde cada uno) o
   como **árbol** de respuestas con sangría (`Ctrl+T` cambia).
@@ -208,7 +220,7 @@ abierto. Los divisores, el tamaño de la ventana, la vista elegida y el
 | `Ctrl+L` | Agregar canal RSS | `Ctrl+Q` | Salir |
 
 Con el botón derecho: sobre un grupo, actualizar, nuevo tema, marcar todo
-como leído o desuscribirse; sobre un canal, actualizar, marcar todo leído,
+como leído, mantenerlo bajado entero o desuscribirse; sobre un canal, actualizar, marcar todo leído,
 abrir el sitio, cambiar el nombre o quitarlo; sobre un tema, responder (o
 abrir la entrada) o marcarlo como leído o no leído.
 
@@ -306,6 +318,8 @@ format=flowed y un adjunto):
 make test-server          # escucha en 127.0.0.1:11119, sin cifrar
 make test-server-tls      # STARTTLS en 11119 y SSL/TLS directo en 11563
 tests/fake-nntpd -a ana:secreto    # pide usuario y contraseña
+tests/fake-nntpd -d 150 -g         # lento y con artículos que «expiraron»,
+                                   # para probar bajar un grupo entero
 ```
 
 y en OtterNews se agrega el servidor `127.0.0.1`, puerto `11119`, *sin
@@ -328,6 +342,7 @@ Para instalarlo, ver *Instalar* arriba.
 ~/.config/otternews/newsrc-<servidor>   suscripciones y marcas de leído (.newsrc)
 ~/.config/otternews/otternews.conf      preferencias y estado de la ventana
 ~/.config/otternews/feeds.conf          canales RSS (título y dirección)
+~/.config/otternews/completos.conf      grupos que se bajan enteros
 ~/.config/otternews/newsrc-rss          entradas leídas de los canales
 ~/.local/share/otternews/<servidor>/    caché: lista de grupos, encabezados y mensajes
 ~/.local/share/otternews/rss/           caché de los canales
@@ -412,6 +427,7 @@ src/compose.c    redactar: tema nuevo o respuesta
 src/serverdlg.c  servidores: lista, alta, edición, «Probar conexión»
 src/feeddlg.c    canales: agregar (con búsqueda), renombrar, quitar, OPML
 src/searchdlg.c  buscar en todos los grupos y canales (en un hilo aparte)
+src/offline.c    grupos que se bajan enteros
 src/groupsdlg.c  lista de grupos del servidor, búsqueda y suscripciones
 src/sync.c       un hilo por servidor (y uno para los canales), cola de
                  trabajos con prioridad
