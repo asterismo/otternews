@@ -40,7 +40,7 @@ endif
 SRC = src/main.c src/mainwin.c src/threadview.c src/compose.c src/serverdlg.c \
       src/groupsdlg.c src/icons.c src/prefs.c src/server.c src/newsrc.c src/backup.c \
       src/store.c src/sync.c src/nntp.c src/mime.c src/threader.c \
-      src/http.c src/feed.c src/feeds.c src/feeddlg.c
+      src/http.c src/feed.c src/feeds.c src/feeddlg.c src/searchdlg.c
 OBJ = $(SRC:.c=.o)
 HDR = $(wildcard src/*.h)
 BIN = otternews

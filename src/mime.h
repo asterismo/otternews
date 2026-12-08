@@ -100,4 +100,7 @@ char       *mime_build_post(const Identity *id, const char *newsgroups,
                             const char *followup_to, const char *subject,
                             const char *body, char **refs);
 
+/* Minúsculas y sin tildes, para buscar: "Acción" → "accion" */
+char *otter_fold(const char *s);
+
 #endif

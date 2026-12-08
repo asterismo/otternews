@@ -1672,3 +1672,21 @@ mime_build_post(const Identity *id, const char *newsgroups, const char *followup
     g_string_append_c(h, '\n');
     return g_string_free(h, FALSE);
 }
+
+/* Para buscar sin importar mayúsculas ni tildes: "Acción" → "accion" */
+char *
+otter_fold(const char *s)
+{
+    char       *n = g_utf8_normalize(s ? s : "", -1, G_NORMALIZE_DEFAULT);
+    char       *f = g_utf8_casefold(n ? n : "", -1);
+    GString    *out = g_string_new(NULL);
+    const char *p;
+    for (p = f; *p; p = g_utf8_next_char(p)) {
+        gunichar c = g_utf8_get_char(p);
+        if (g_unichar_type(c) != G_UNICODE_NON_SPACING_MARK)
+            g_string_append_unichar(out, c);
+    }
+    g_free(n);
+    g_free(f);
+    return g_string_free(out, FALSE);
+}

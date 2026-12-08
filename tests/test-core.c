@@ -755,6 +755,14 @@ test_feeds_http(void)
     g_free(dir);
 }
 
+static void
+test_fold(void)
+{
+    char *f = otter_fold("¿Qué CÁMARA? Ñandú, Straße");
+    g_assert_cmpstr(f, ==, "¿que camara? nandu, strasse");
+    g_free(f);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -772,5 +780,6 @@ main(int argc, char **argv)
     g_test_add_func("/mime/html", test_html);
     g_test_add_func("/canales/rss-atom-rdf-opml", test_feeds);
     g_test_add_func("/canales/http", test_feeds_http);
+    g_test_add_func("/buscar/sin-tildes", test_fold);
     return g_test_run();
 }

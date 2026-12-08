@@ -92,8 +92,26 @@ abierto. Los divisores, el tamaño de la ventana, la vista elegida y el
 - Cada tema en dos líneas: el **asunto** y debajo quién lo empezó, cuántas
   respuestas tiene y la **última actividad**. Los que tienen mensajes nuevos
   van en **negrita**, con la cantidad a la derecha.
-- **Búsqueda de temas** por asunto, por autor o en el texto (en los
-  mensajes ya bajados), y opción de ver solo los temas con mensajes nuevos.
+- **Filtrar los temas** del grupo (`Ctrl+K`) por asunto, por autor o en el
+  texto (en los mensajes ya bajados), y opción de ver solo los temas con
+  mensajes nuevos. Lo que se filtra también se resalta en el tema abierto.
+
+**Buscar**
+- **Dentro del tema abierto, como en un navegador** (`Ctrl+F`): la barra de
+  búsqueda aparece en la barra de estado, se **resaltan todas las
+  coincidencias** (la actual en naranja), con las **flechas** ◀ ▶, `Enter`
+  o `F3` / `Mayús+F3` se va de una a otra («3 de 12»), y `Esc` la cierra.
+  Las citas plegadas que tienen algo de lo buscado se despliegan solas. Lo
+  buscado sigue valiendo al pasar a otro tema.
+- **En todos los grupos y canales** (`Ctrl+Mayús+F` o el botón *Buscar*):
+  por asunto, por autor o en el texto, en todo, solo en Usenet o solo en
+  los canales. Busca en lo que ya está bajado (todas las entradas de los
+  canales y, en Usenet, los encabezados y los mensajes ya leídos), en un
+  hilo aparte, y muestra los **temas** con el grupo, el autor, la última
+  actividad y cuántos mensajes coinciden. Con doble clic se abre el tema
+  con las coincidencias resaltadas.
+- Nunca importan las mayúsculas ni las tildes: «camara» encuentra
+  «Cámara».
 
 **El tema abierto**
 - Como **conversación** (por fecha, aclarando a quién responde cada uno) o
@@ -176,7 +194,9 @@ abierto. Los divisores, el tamaño de la ventana, la vista elegida y el
 | `Ctrl+N` | Nuevo tema | `Ctrl+H` | Solo temas con nuevos |
 | `Ctrl+R` | Responder | `Ctrl+Espacio` | Siguiente tema con nuevos |
 | `Ctrl+Enter` | Publicar (al redactar) | `Ctrl+U` | Marcar el tema como no leído |
-| `Ctrl+F` | Buscar temas | `Ctrl+Mayús+M` | Marcar todo el grupo como leído |
+| `Ctrl+F` | Buscar en el tema | `Ctrl+Mayús+M` | Marcar todo el grupo como leído |
+| `F3` / `Mayús+F3` | Coincidencia siguiente / anterior | `Ctrl+K` | Filtrar los temas |
+| `Ctrl+Mayús+F` | Buscar en todos los grupos y canales | | |
 | `Ctrl+G` | Grupos del servidor | `Ctrl+P` | Preferencias |
 | `Ctrl+L` | Agregar canal RSS | `Ctrl+Q` | Salir |
 
@@ -194,6 +214,7 @@ abrir la entrada) o marcarlo como leído o no leído.
 | glib-networking | — | `glib-networking` (serie l): SSL/TLS y STARTTLS |
 | libxml2 | 2.9 | `libxml2` (serie l): canales RSS/Atom y OPML |
 | certificados raíz | — | `ca-certificates` (serie n): para verificar los servidores |
+| gettext | — | `gettext-tools` (serie d): traducciones, opcional |
 
 Todo viene en la instalación completa de Slackware 15.0, de 32 o 64 bits.
 Sin glib-networking el programa compila y funciona, pero solo con
@@ -264,6 +285,33 @@ Necesita `rsvg-convert` (librsvg, serie l de Slackware; `librsvg2-bin` en
 Debian/Ubuntu). `python3 data/icons/make_icons.py --hoja logos.png` dibuja
 los seis juntos.
 
+## Idiomas
+
+| Idioma | Código |
+|---|---|
+| Español | `es` |
+| English (idioma base del código) | `en` |
+| Português (Brasil) | `pt` |
+| Français | `fr` |
+| Italiano | `it` |
+| Deutsch | `de` |
+
+OtterNews usa el idioma del sistema (`LANG`). Para probar otro sin cambiar
+nada:
+
+```sh
+LANGUAGE=fr otternews
+```
+
+Si el idioma del sistema no está en la lista, aparece en inglés. Las
+traducciones están en `po/` y se compilan con `msgfmt` (paquete
+`gettext-tools` en Slackware, `gettext` en Debian/Ubuntu); sin él, el
+programa se compila igual, pero solo en inglés. Las correcciones son
+bienvenidas: se editan en `po/LANG.po` y se prueban con `make` y
+`./otternews`, que encuentra solo las traducciones de la carpeta `locale/`.
+Después de cambiar textos en el código, `make pot` actualiza la plantilla
+y los `.po`.
+
 ## Plan
 
 1. ~~Lector: servidores, grupos, temas tipo foro, conversación y árbol~~ ✔
@@ -287,10 +335,12 @@ tests/           pruebas del núcleo (make check) y servidor NNTP de juguete,
 src/main.c       arranque
 src/mainwin.c    ventana: menús, barra, servidores y grupos, lista de temas,
                  búsqueda, contraseñas y certificados
-src/threadview.c el tema abierto: conversación o árbol, citas plegadas, firma
+src/threadview.c el tema abierto: conversación o árbol, citas plegadas, firma,
+                 buscar y resaltar como en un navegador
 src/compose.c    redactar: tema nuevo o respuesta
 src/serverdlg.c  servidores: lista, alta, edición, «Probar conexión»
 src/feeddlg.c    canales: agregar (con búsqueda), renombrar, quitar, OPML
+src/searchdlg.c  buscar en todos los grupos y canales (en un hilo aparte)
 src/groupsdlg.c  lista de grupos del servidor, búsqueda y suscripciones
 src/sync.c       un hilo por servidor (y uno para los canales), cola de
                  trabajos con prioridad
