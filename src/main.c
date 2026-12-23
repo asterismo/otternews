@@ -15,6 +15,7 @@
 #include "server.h"
 #include "feeds.h"
 #include "offline.h"
+#include "migrate.h"
 #include "prefs.h"
 #include "icons.h"
 #include "otternews.h"
@@ -54,6 +55,7 @@ main(int argc, char **argv)
         g_print("OtterNews %s\n", OTTER_VERSION);
         return 0;
     }
+    migrate_set_argv(argv);      /* para reiniciar después de «Importar todo» */
     gtk_init(&argc, &argv);
     tbstyle_init("otternews");   /* barra normal o compacta */
     g_set_application_name("OtterNews");

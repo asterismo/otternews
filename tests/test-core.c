@@ -19,6 +19,8 @@
 #include "../src/http.h"
 #include "../src/store.h"
 #include "../src/otternews.h"
+#include "../src/migrate.h"
+#include <glib/gstdio.h>
 #include <gio/gio.h>
 
 static void
@@ -763,6 +765,101 @@ test_fold(void)
     g_free(f);
 }
 
+/* Exportar todo cifrado con gpg y volver a abrirlo */
+static void
+test_migrate(void)
+{
+    char   *gh = g_dir_make_tmp("otgpgXXXXXX", NULL);
+    char   *out = g_dir_make_tmp("otternews-XXXXXX", NULL);
+    char   *cfg = otter_config_dir(), *data = otter_data_dir();
+    char   *p, *file, *st, *txt = NULL, *gpg = g_find_program_in_path("gpg");
+    GError *err = NULL;
+    gsize   len;
+
+    if (!gpg) {
+        g_test_skip("no hay gpg");
+        return;
+    }
+    g_free(gpg);
+    g_setenv("GNUPGHOME", gh, TRUE);       /* no tocar el ~/.gnupg de nadie */
+    g_chmod(gh, 0700);
+    g_mkdir_with_parents(cfg, 0700);
+    p = g_build_filename(cfg, "passwords", NULL);
+    g_assert_true(g_file_set_contents(p, "[servidor-1]\npassword=secreto-muy-secreto\n", -1, NULL));
+    g_free(p);
+    p = g_build_filename(data, "servidor-1", "articulos", NULL);
+    g_mkdir_with_parents(p, 0700);
+    g_free(p);
+    p = g_build_filename(data, "servidor-1", "articulos", "x.txt", NULL);
+    g_assert_true(g_file_set_contents(p, "Subject: hola\n\ncuerpo\n", -1, NULL));
+    g_free(p);
+
+    file = g_build_filename(out, "todo.tar.gz.gpg", NULL);
+    g_assert_true(migrate_export_to(file, "clave de prueba", TRUE, &err));
+    g_assert_no_error(err);
+    /* cifrado: la contraseña guardada no se ve */
+    g_assert_true(g_file_get_contents(file, &txt, &len, NULL));
+    g_assert_null(g_strstr_len(txt, len, "secreto-muy-secreto"));
+    g_free(txt);
+
+    /* contraseña equivocada */
+    st = g_build_filename(out, "a", NULL);
+    g_mkdir(st, 0700);
+    g_assert_false(migrate_unpack(file, "otra", st, &err));
+    g_assert_error(err, g_quark_from_static_string("otternews-migrar"), 2);
+    g_clear_error(&err);
+    g_free(st);
+
+    /* la buena */
+    st = g_build_filename(out, "b", NULL);
+    g_mkdir(st, 0700);
+    g_assert_true(migrate_unpack(file, "clave de prueba", st, &err));
+    g_assert_no_error(err);
+    p = g_build_filename(st, "config", "passwords", NULL);
+    g_assert_true(g_file_get_contents(p, &txt, NULL, NULL));
+    g_assert_nonnull(strstr(txt, "secreto-muy-secreto"));
+    g_free(txt);
+    g_free(p);
+    p = g_build_filename(st, "cache", "servidor-1", "articulos", "x.txt", NULL);
+    g_assert_true(g_file_test(p, G_FILE_TEST_EXISTS));
+    g_free(p);
+    g_free(st);
+
+    /* sin la caché */
+    g_assert_true(migrate_export_to(file, "clave de prueba", FALSE, &err));
+    st = g_build_filename(out, "c", NULL);
+    g_mkdir(st, 0700);
+    g_assert_true(migrate_unpack(file, "clave de prueba", st, &err));
+    p = g_build_filename(st, "cache", NULL);
+    g_assert_false(g_file_test(p, G_FILE_TEST_EXISTS));
+    g_free(p);
+    g_free(st);
+
+    /* algo que no es nuestro */
+    p = g_build_filename(out, "otro.gpg", NULL);
+    g_file_set_contents(p, "no soy un archivo cifrado", -1, NULL);
+    st = g_build_filename(out, "d", NULL);
+    g_mkdir(st, 0700);
+    g_assert_false(migrate_unpack(p, "clave de prueba", st, &err));
+    g_assert_nonnull(err);
+    g_clear_error(&err);
+    g_free(st);
+    g_free(p);
+
+    {
+        char *argv[] = { "rm", "-rf", out, gh, NULL };
+        char *kill[] = { "gpgconf", "--kill", "gpg-agent", NULL };
+        g_spawn_sync(NULL, kill, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL |
+                     G_SPAWN_STDOUT_TO_DEV_NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+        g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, NULL, NULL);
+    }
+    g_free(file);
+    g_free(out);
+    g_free(gh);
+    g_free(cfg);
+    g_free(data);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -781,5 +878,6 @@ main(int argc, char **argv)
     g_test_add_func("/canales/rss-atom-rdf-opml", test_feeds);
     g_test_add_func("/canales/http", test_feeds_http);
     g_test_add_func("/buscar/sin-tildes", test_fold);
+    g_test_add_func("/migrar/exportar-importar-todo", test_migrate);
     return g_test_run();
 }

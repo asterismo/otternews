@@ -204,6 +204,30 @@ abierto. Los divisores, el tamaño de la ventana, la vista elegida y el
   agregan, y las suscripciones y marcas de leído se juntan con las que ya
   había. Las preferencias se usan si querés.
 
+**Llevar todo a otra PC** (cifrado, con contraseña)
+- *Archivo → Exportar todo (para otra PC)* (`Ctrl+Mayús+E`) arma **un
+  solo archivo cifrado** con la configuración completa (servidores,
+  identidades, **contraseñas**, certificados, marcas de leído, grupos
+  enteros, canales, preferencias) y, si querés, **la caché** (los mensajes
+  y entradas ya bajados, para seguir leyendo sin conexión en la PC nueva).
+- Se cifra con **GnuPG** en modo simétrico (AES-256, la contraseña pasa
+  por SHA-512 con 65 millones de vueltas) con una contraseña que elegís al
+  exportar, de al menos 8 caracteres. tar y gpg trabajan unidos por una
+  tubería: lo que no está cifrado nunca se escribe en el disco, y la
+  contraseña le llega a gpg por un descriptor aparte, no por la línea de
+  comandos. **Sin la contraseña el archivo no se puede abrir.**
+- *Archivo → Importar todo* (`Ctrl+Mayús+I`) en la PC nueva: pide la
+  contraseña, lo descifra en una carpeta aparte, lo revisa y recién
+  entonces reemplaza lo que haya. Si ya había algo, **no se borra**: queda
+  en `~/.config/otternews.anterior` y `~/.local/share/otternews.anterior`.
+  Después OtterNews se reinicia solo, ya con todo.
+- Es un `.tar.gz.gpg` común, así que también se abre a mano:
+
+  ```sh
+  gpg -d otternews-todo-2026-12-23.tar.gz.gpg | tar xz
+  # quedan config/ (para ~/.config/otternews) y cache/ (para ~/.local/share/otternews)
+  ```
+
 ## Atajos de teclado
 
 | Tecla | Función | Tecla | Función |
@@ -215,7 +239,7 @@ abierto. Los divisores, el tamaño de la ventana, la vista elegida y el
 | `Ctrl+Enter` | Publicar (al redactar) | `Ctrl+U` | Marcar el tema como no leído |
 | `Ctrl+F` | Buscar en el tema | `Ctrl+Mayús+M` | Marcar todo el grupo como leído |
 | `F3` / `Mayús+F3` | Coincidencia siguiente / anterior | `Ctrl+K` | Filtrar los temas |
-| `Ctrl+Mayús+F` | Buscar en todos los grupos y canales | | |
+| `Ctrl+Mayús+F` | Buscar en todos los grupos y canales | `Ctrl+Mayús+E` / `Ctrl+Mayús+I` | Exportar / importar todo |
 | `Ctrl+G` | Grupos del servidor | `Ctrl+P` | Preferencias |
 | `Ctrl+L` | Agregar canal RSS | `Ctrl+Q` | Salir |
 
@@ -232,6 +256,7 @@ abrir la entrada) o marcarlo como leído o no leído.
 | GLib/GIO | 2.58 | `glib2` (serie l) |
 | glib-networking | — | `glib-networking` (serie l): SSL/TLS y STARTTLS |
 | libxml2 | 2.9 | `libxml2` (serie l): canales RSS/Atom y OPML |
+| GnuPG y tar | — | `gnupg2` (serie n) y `tar` (serie a), solo para *Exportar/Importar todo*; se usan los programas, no hace falta compilar con nada |
 | certificados raíz | — | `ca-certificates` (serie n): para verificar los servidores |
 | gettext | — | `gettext-tools` (serie d): traducciones, opcional |
 
@@ -330,7 +355,9 @@ publica queda en memoria mientras el servidor corre.
 
 Las pruebas del núcleo (MIME, fechas, hilos, .newsrc, respaldo, HTML a
 texto, RSS/Atom/OPML y el cliente HTTP contra un servidor de juguete
-propio, con redirecciones, gzip, pedazos y 304) se corren con `make check`.
+propio, con redirecciones, gzip, pedazos y 304, la búsqueda sin tildes y
+exportar todo cifrado e importarlo, también con la contraseña equivocada)
+se corren con `make check`.
 
 Para instalarlo, ver *Instalar* arriba.
 
@@ -434,6 +461,7 @@ src/serverdlg.c  servidores: lista, alta, edición, «Probar conexión»
 src/feeddlg.c    canales: agregar (con búsqueda), renombrar, quitar, OPML
 src/searchdlg.c  buscar en todos los grupos y canales (en un hilo aparte)
 src/offline.c    grupos que se bajan enteros
+src/migrate.c    exportar e importar todo, cifrado con gpg
 src/groupsdlg.c  lista de grupos del servidor, búsqueda y suscripciones
 src/sync.c       un hilo por servidor (y uno para los canales), cola de
                  trabajos con prioridad

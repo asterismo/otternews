@@ -28,6 +28,7 @@
 #include "feeddlg.h"
 #include "searchdlg.h"
 #include "offline.h"
+#include "migrate.h"
 #include "otternews.h"
 #include "i18n.h"
 
@@ -1879,6 +1880,41 @@ save_geometry(MainWin *mw)
     prefs.pane_topics = gtk_paned_get_position(GTK_PANED(mw->inner));
 }
 
+/* ---------- todo, para otra PC ---------- */
+
+static void
+on_export_all(GtkWidget *w, MainWin *mw)
+{
+    /* que lo que está en memoria quede en los archivos antes de empaquetar */
+    save_geometry(mw);
+    prefs_save();
+    newsrc_save_all();
+    feeds_save(NULL);
+    offline_save(NULL);
+    migrate_export(GTK_WINDOW(mw->window));
+}
+
+/* Antes de reemplazar los archivos: parar todo y no guardar nada más */
+static void
+stop_for_import(gpointer data)
+{
+    MainWin *mw = data;
+    gtk_widget_hide(mw->window);
+    while (gtk_events_pending())
+        gtk_main_iteration();
+    if (mw->refresh_timer)
+        g_source_remove(mw->refresh_timer);
+    mw->refresh_timer = 0;
+    sync_remove_listener(on_sync_event, mw);
+    sync_shutdown();
+}
+
+static void
+on_import_all(GtkWidget *w, MainWin *mw)
+{
+    migrate_import(GTK_WINDOW(mw->window), stop_for_import, mw);
+}
+
 static void
 on_quit(GtkWidget *w, MainWin *mw)
 {
@@ -2225,6 +2261,11 @@ build_menubar(MainWin *mw, GtkAccelGroup *accel)
              G_CALLBACK(on_export), mw);
     add_item(m, GTK_STOCK_OPEN, _("_Import Settings…"), accel, 0, 0,
              G_CALLBACK(on_import), mw);
+    add_item(m, NULL, _("Export E_verything (for Another PC)…"), accel, GDK_KEY_e,
+             GDK_CONTROL_MASK | GDK_SHIFT_MASK, G_CALLBACK(on_export_all), mw);
+    add_item(m, NULL, _("Import Every_thing…"), accel, GDK_KEY_i,
+             GDK_CONTROL_MASK | GDK_SHIFT_MASK, G_CALLBACK(on_import_all), mw);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
     add_item(m, NULL, _("Import _Feeds (OPML)…"), accel, 0, 0, G_CALLBACK(on_import_opml), mw);
     add_item(m, NULL, _("Export F_eeds (OPML)…"), accel, 0, 0, G_CALLBACK(on_export_opml), mw);
     gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
